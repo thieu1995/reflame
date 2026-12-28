@@ -1,9 +1,3 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 13:52, 17/09/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
-
 from reflame import MhaFlnnClassifier, Data
 from sklearn.datasets import make_classification
 
@@ -15,19 +9,32 @@ X, y = make_classification(
     n_informative=3,  # Number of informative features
     n_redundant=0,  # Number of redundant features
     n_classes=4,  # Number of classes
-    random_state=42
+    random_state=42,
 )
 data = Data(X, y, name="RandomData")
-data.split_train_test(test_size=0.2, random_state=2)
+data.split_train_test(test_size=0.2, random_state=2, stratify=y)
 
-opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-model = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
+data.X_train, scaler = data.scale(data.X_train, "minmax")
+data.X_test = scaler.transform(data.X_test)
+data.y_train = data.y_train.ravel()
+
+opt_paras = {"name": "GA", "epoch": 5, "pop_size": 16}
+model = MhaFlnnClassifier(
+    expand_name="chebyshev",
+    n_funcs=4,
+    act_name="sigmoid",
+    obj_name="NPV",
+    optimizer="BaseGA",
+    optimizer_paras=opt_paras,
+    seed=42,
+)
 model.fit(data.X_train, data.y_train)
 y_pred = model.predict(data.X_test)
 print(model.evaluate(data.y_test, y_pred, list_metrics=("AS", "PS", "F1S")))
 
-## Save results
+# Save results
 model.save_loss_train(save_path="history", filename="loss.csv")
 
-model.save_metrics(data.y_test, y_pred, list_metrics=("AS", "PS", "F1S"), save_path="history", filename="metrics.csv")
+model.save_metrics(
+    data.y_test, y_pred, list_metrics=("AS", "PS", "F1S"), save_path="history", filename="metrics.csv"
+)

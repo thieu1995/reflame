@@ -15,7 +15,7 @@ from sklearn.preprocessing import StandardScaler, MinMaxScaler, MaxAbsScaler, Ro
 
 class TimeSeriesDifferencer:
     def __init__(self, interval=1):
-        if interval < 1:
+        if not isinstance(interval, (int, np.integer)) or interval < 1:
             raise ValueError("Interval for differencing must be at least 1.")
         self.original_data = None
         self.interval = interval
@@ -56,8 +56,8 @@ class FeatureEngineering:
         numpy.ndarray: The updated 2D matrix with binary indicator columns.
         """
         # Check if X is a NumPy array
-        if not isinstance(X, np.ndarray):
-            raise ValueError("Input X should be a NumPy array.")
+        if not isinstance(X, np.ndarray) or X.ndim != 2:
+            raise ValueError("Input X should be a 2D NumPy array.")
         # Check if the threshold is a valid number
         if not (isinstance(threshold, int) or isinstance(threshold, float)):
             raise ValueError("Threshold should be a numeric value.")
@@ -124,7 +124,10 @@ class LabelEncoder:
         y = self.check_y(y)
         if self.unique_labels is None:
             raise ValueError("Label encoder has not been fit yet.")
-        return np.array([self.label_to_index[label] for label in y])
+        try:
+            return np.array([self.label_to_index[label] for label in y])
+        except KeyError as exc:
+            raise ValueError(f"Unknown label {exc.args[0]!r}") from exc
 
     def fit_transform(self, y):
         """Fit label encoder and return encoded labels.
@@ -175,28 +178,24 @@ class ObjectiveScaler:
         self.ohe_scaler = ohe_scaler
 
     def transform(self, data):
-        if self.obj_name == "sigmoid" or self.obj_name == "self":
+        if self.obj_name in ("sigmoid", "self"):
             return data
-        elif self.obj_name == "hinge":
-            data = np.squeeze(np.array(data))
-            data[np.where(data == 0)] = -1
-            return data
-        elif self.obj_name == "softmax":
-            data = self.ohe_scaler.transform(np.reshape(data, (-1, 1)))
-            return data
+        if self.obj_name == "hinge":
+            return np.where(np.asarray(data).ravel() == 0, -1, 1)
+        if self.obj_name == "softmax":
+            return self.ohe_scaler.transform(np.reshape(data, (-1, 1)))
+        raise ValueError(f"Unknown objective scale {self.obj_name}")
 
     def inverse_transform(self, data):
+        if self.obj_name == "self":
+            return data
         if self.obj_name == "sigmoid":
-            data = np.squeeze(np.array(data))
-            data = np.rint(data).astype(int)
-        elif self.obj_name == "hinge":
-            data = np.squeeze(np.array(data))
-            data = np.ceil(data).astype(int)
-            data[np.where(data == -1)] = 0
-        elif self.obj_name == "softmax":
-            data = np.squeeze(np.array(data))
-            data = np.argmax(data, axis=1)
-        return data
+            return (np.asarray(data).ravel() >= 0.5).astype(int)
+        if self.obj_name == "hinge":
+            return (np.asarray(data).ravel() > 0).astype(int)
+        if self.obj_name == "softmax":
+            return self.ohe_scaler.inverse_transform(data).ravel()
+        raise ValueError(f"Unknown objective scale {self.obj_name}")
 
 
 class Log1pScaler(TransformerMixin, BaseEstimator):
@@ -275,6 +274,8 @@ class SinhArcSinhScaler(TransformerMixin, BaseEstimator):
         self.delta = delta
 
     def fit(self, X, y=None):
+        if self.delta <= 0:
+            raise ValueError("delta must be positive")
         return self
 
     def transform(self, X):
@@ -317,7 +318,8 @@ class DataTransformer(TransformerMixin, BaseEstimator):
             if method not in self.SUPPORTED_SCALERS:
                 raise ValueError(f"Unknown scaling method {method}")
             scaler = self.SUPPORTED_SCALERS[method](**({} if options is None else options))
-            X = scaler.fit_transform(X)
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                X = scaler.fit_transform(X)
             if not np.isfinite(X).all():
                 raise ValueError(f"Invalid input domain for {method}")
             scalers.append(scaler)
@@ -328,7 +330,10 @@ class DataTransformer(TransformerMixin, BaseEstimator):
         check_is_fitted(self, "scalers_")
         X = validate_data(self, X, reset=False, dtype=float, copy=True)
         for scaler in self.scalers_:
-            X = scaler.transform(X)
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                X = scaler.transform(X)
+            if not np.isfinite(X).all():
+                raise ValueError(f"Invalid input domain for {type(scaler).__name__}")
         return X
 
     def inverse_transform(self, X):

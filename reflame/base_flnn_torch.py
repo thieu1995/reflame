@@ -119,14 +119,15 @@ class BaseTorchFlnn(BaseFlnn):
                 stratify=target if is_classifier(self) else None,
             )
         rng = np.random.default_rng(self.seed)
-        x = torch.tensor(features, dtype=torch.float32)
-        y = torch.tensor(target, dtype=torch.long if is_classifier(self) else torch.float32)
+        dtype = torch.float32 if is_classifier(self) else torch.float64
+        x = torch.tensor(features, dtype=dtype)
+        y = torch.tensor(target, dtype=torch.long if is_classifier(self) else dtype)
         self._activation_ = {"leakyrelu": "leaky_relu", "logsoftmax": "log_softmax"}.get(
             self.act_name, self.act_name
         )
         if is_classifier(self) and self._activation_ in ("softmax", "sigmoid", "log_softmax"):
             self._activation_ = "none"  # losses consume logits, normalization happens in predict_proba
-        network = self._create_network(x.shape[1], rng)
+        network = self._create_network(x.shape[1], rng).to(dtype=dtype)
         params = dict(self.optimizer_paras or {})
         if self.optimizer == "SGD":
             params.setdefault("lr", 0.01)
@@ -169,7 +170,8 @@ class BaseTorchFlnn(BaseFlnn):
 
     def _output(self, features):
         with torch.no_grad():
-            out = self.network_(torch.tensor(features, dtype=torch.float32))
+            dtype = next(self.network_.parameters()).dtype
+            out = self.network_(torch.tensor(features, dtype=dtype))
             if is_classifier(self):
                 out = torch.softmax(out, dim=1)
             return out.numpy()

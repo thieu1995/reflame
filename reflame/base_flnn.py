@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from permetrics import ClassificationMetric, RegressionMetric
-from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin, is_classifier
+from sklearn.base import BaseEstimator, ClassifierMixin, MultiOutputMixin, RegressorMixin, is_classifier
 from sklearn.metrics import accuracy_score, r2_score
 from sklearn.preprocessing import LabelEncoder
 from sklearn.utils.multiclass import check_classification_targets
@@ -37,6 +37,21 @@ def classification_scores(y, pred, methods, n_classes):
     return result
 
 
+def regression_scores(y, pred, methods, shape):
+    """Supply design dimensions to metrics that estimate residual degrees of freedom."""
+    if not set(methods).issubset(RegressionMetric.SUPPORT):
+        raise ValueError(f"Unknown regression metric in {methods}")
+    params = []
+    for key in methods:
+        if key in ("AR2", "ACOD", "RSE"):
+            if shape[0] <= shape[1] + 1:
+                raise ValueError(f"{key} requires more samples than expanded features plus one")
+            params.append({"X_shape": shape})
+        else:
+            params.append(None)
+    return RegressionMetric(y, pred).get_metrics_by_list_names(methods, params)
+
+
 class BaseFlnn(BaseEstimator):
     """Expand features once per fit and validate feature count and names on prediction."""
 
@@ -47,12 +62,12 @@ class BaseFlnn(BaseEstimator):
         classifier = is_classifier(self)
         X, y = validate_data(self, X, y, dtype=np.float64, multi_output=True, y_numeric=not classifier)
         if classifier:
-            y = column_or_1d(y)
+            y = column_or_1d(y, warn=True)
             check_classification_targets(y)
             self.encoder_ = LabelEncoder().fit(y)
             self.classes_ = self.encoder_.classes_
             if len(self.classes_) < 2:
-                raise ValueError("Classification requires at least two classes")
+                raise ValueError("Found only one class. Classification requires at least two classes")
             y = self.encoder_.transform(y)
             self.n_outputs_ = len(self.classes_)
         else:
@@ -100,9 +115,8 @@ class BaseFlnn(BaseEstimator):
                 raise ValueError("Expected one probability column per class")
             return classification_scores(y, pred, list_metrics or ("AS", "RS"), len(self.classes_))
         methods = list_metrics or ("MSE", "MAE")
-        if not set(methods).issubset(RegressionMetric.SUPPORT):
-            raise ValueError(f"Unknown regression metric in {methods}")
-        return RegressionMetric(y_true, y_pred).get_metrics_by_list_names(methods)
+        shape = (len(y_true), self.n_features_in_ * self.n_funcs)
+        return regression_scores(y_true, y_pred, methods, shape)
 
     def save_loss_train(self, save_path="history", filename="loss.csv"):
         Path(save_path).mkdir(parents=True, exist_ok=True)
@@ -144,7 +158,7 @@ class BaseFlnn(BaseEstimator):
 
 
 class ClassificationMixin(ClassifierMixin):
-    """Class probabilities follow the column order in classes_."""
+    """Class probabilities follow the column order in ``classes_``."""
 
     score = BaseFlnn.score
 
@@ -156,7 +170,7 @@ class ClassificationMixin(ClassifierMixin):
         return probabilities if return_prob else self.classes_[probabilities.argmax(axis=1)]
 
 
-class RegressionMixin(RegressorMixin):
+class RegressionMixin(MultiOutputMixin, RegressorMixin):
     """Preserve the dimensionality of the training targets."""
 
     score = BaseFlnn.score

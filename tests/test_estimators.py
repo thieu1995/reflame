@@ -143,3 +143,27 @@ def test_basis_values():
     np.testing.assert_allclose(expand(x, "gegenbauer", 3), [[1, 0, -1]], atol=1e-12)
     np.testing.assert_allclose(expand(x, "legendre", 10)[0, -1], -0.18822860717773438)
     np.testing.assert_allclose(expand(x, "laguerre", 2), [[0.5, 0.125]])
+
+
+def test_registered_objectives():
+    X_positive = X + 2
+    reg = RidgeFlnnRegressor().fit(X_positive, Y + 2)
+    cls = RidgeFlnnClassifier().fit(X_positive, LABELS)
+    for model, y, metrics in [
+        (reg, Y + 2, MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES),
+        (cls, LABELS, MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES),
+    ]:
+        results = model.scores(X_positive, y, list(metrics))
+        assert set(results) == set(metrics)
+        assert np.isfinite(list(results.values())).all()
+
+
+def test_mha_bounds():
+    model = MhaFlnnRegressor(seed=3, optimizer_paras=OPTIONS, lb=2, ub=3)
+    model.fit(X, Y)
+    assert np.all(model.optimizer_.g_best.solution >= 2)
+    model.fit(X, Y, lb=-3, ub=-2)
+    assert np.all(model.optimizer_.g_best.solution <= -2)
+    assert model.lb == 2
+    with pytest.raises(ValueError):
+        model.fit(X, Y, lb=1, ub=0)

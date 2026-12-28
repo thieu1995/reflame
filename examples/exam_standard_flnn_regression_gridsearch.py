@@ -1,64 +1,26 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 09:18, 17/09/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Tune both preprocessing and FLNN on training folds, keeping targets in original units."""
 
-import numpy as np
-from reflame import Data, FlnnRegressor
-from sklearn.model_selection import GridSearchCV
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.datasets import load_diabetes
+from sklearn.model_selection import GridSearchCV, KFold, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
+from reflame import DataTransformer, FlnnRegressor
 
-## Load data object
 X, y = load_diabetes(return_X_y=True)
-data = Data(X, y)
-
-## Split train and test
-data.split_train_test(test_size=0.2, random_state=2, inplace=True)
-print(data.X_train.shape, data.X_test.shape)
-
-## Scaling dataset
-data.X_train, scaler_X = data.scale(data.X_train, scaling_methods=("standard", "minmax"))
-data.X_test = scaler_X.transform(data.X_test)
-
-data.y_train, scaler_y = data.scale(data.y_train, scaling_methods=("standard", "minmax"))
-data.y_test = scaler_y.transform(np.reshape(data.y_test, (-1, 1)))
-
-## Set up parameters for FLNN
-params = {
-    "expand_name": ["chebyshev", "legendre"], #["chebyshev", "legendre", "gegenbauer", "laguerre", "hermite", "power", "trigonometric"],
-    "n_funcs": [3, 5], #list(range(3, 7)),
-    "act_name": ["elu", "tanh"], #  ['relu', 'sigmoid', 'hardsigmoid', 'tanh', 'elu', 'celu', 'selu', 'glu', 'gelu'],
-    "obj_name": ["MAE", "MSE"],
-    "max_epochs": [10, 20],
-    "batch_size": [16, 32],
-    "optimizer": ["Adam"], # ["Adadelta", "Adam", "Adamax", "RMSprop", "SGD"],
-    "optimizer_paras": [
-        {"lr": 0.01,},
-        {"lr": 0.02,},
-        #{"lr": 0.05, },
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42, test_size=0.2)
+pipe = Pipeline(
+    [
+        ("scale", DataTransformer("minmax")),
+        ("model", FlnnRegressor(max_epochs=20, optimizer="Adam", optimizer_paras={"lr": 0.01}, seed=42)),
     ]
-}
-## Define the model
-model = FlnnRegressor(verbose=False)
-
-## Define the gridsearch object
-gs = GridSearchCV(model, params, refit=True, cv=3, verbose=2)
-
-## Train the gridsearch
-gs.fit(data.X_train, data.y_train)
-
-## Get the best score and best parameter
-print(gs.best_score_, gs.best_params_)
-
-# Get the model with the best parameters
-best_model = gs.best_estimator_
-
-## Get the prediction of the best model
-y_pred = best_model.predict(data.X_test)
-
-## Calculate some metrics
-print(best_model.score(X=data.X_test, y=data.y_test, method="RMSE"))
-print(best_model.scores(X=data.X_test, y=data.y_test, list_methods=["R2", "NSE", "MAPE"]))
-print(best_model.evaluate(y_true=data.y_test, y_pred=y_pred, list_metrics=["R2", "NSE", "MAPE", "NNSE"]))
+)
+estimator = TransformedTargetRegressor(regressor=pipe, transformer=StandardScaler())
+grid = {"regressor__model__expand_name": ["chebyshev", "legendre"], "regressor__model__n_funcs": [1, 3]}
+cv = KFold(n_splits=3, shuffle=True, random_state=42)
+search = GridSearchCV(estimator, grid, cv=cv, scoring="neg_root_mean_squared_error", error_score="raise")
+search.fit(X_train, y_train)
+print("Best parameters", search.best_params_)
+print("Validation RMSE", -search.best_score_)
+print("Test RMSE", -search.score(X_test, y_test))

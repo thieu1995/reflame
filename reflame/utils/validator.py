@@ -32,7 +32,7 @@ def is_str_in_list(value: str, my_list: list):
 
 
 def check_int(name: str, value: int, bound=None):
-    if type(value) in [int, float]:
+    if type(value) is int:
         if bound is None:
             return int(value)
         elif is_in_bound(value, bound):
@@ -71,7 +71,9 @@ def check_tuple_int(name: str, values: tuple, bounds=None):
     if type(values) in [tuple, list] and len(values) > 1:
         value_flag = [type(item) is int for item in values]
         if np.all(value_flag):
-            if bounds is not None and len(bounds) == len(values):
+            if bounds is not None:
+                if len(bounds) != len(values):
+                    raise ValueError(f"Provide one bound per element of {name}")
                 value_flag = [is_in_bound(item, bound) for item, bound in zip(values, bounds)]
                 if np.all(value_flag):
                     return values
@@ -85,7 +87,9 @@ def check_tuple_float(name: str, values: tuple, bounds=None):
     if type(values) in [tuple, list] and len(values) > 1:
         value_flag = [type(item) in [int, float] for item in values]
         if np.all(value_flag):
-            if bounds is not None and len(bounds) == len(values):
+            if bounds is not None:
+                if len(bounds) != len(values):
+                    raise ValueError(f"Provide one bound per element of {name}")
                 value_flag = [is_in_bound(item, bound) for item, bound in zip(values, bounds)]
                 if np.all(value_flag):
                     return values

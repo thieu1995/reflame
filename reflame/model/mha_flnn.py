@@ -5,10 +5,15 @@ from dataclasses import dataclass
 
 import numpy as np
 from mealpy import FloatVar, Optimizer, get_all_optimizers
-from permetrics import RegressionMetric
 from sklearn.base import is_classifier
 
-from reflame.base_flnn import BaseFlnn, ClassificationMixin, RegressionMixin, classification_scores
+from reflame.base_flnn import (
+    BaseFlnn,
+    ClassificationMixin,
+    RegressionMixin,
+    classification_scores,
+    regression_scores,
+)
 from reflame.utils import activation
 
 _OPTIMIZERS = get_all_optimizers(verbose=False)
@@ -51,7 +56,7 @@ class _Objective:
         pred = network.predict(self.features)
         if self.classifier:
             return classification_scores(self.targets, pred, [self.metric], self.outputs)[self.metric]
-        values = getattr(RegressionMetric(self.targets, pred), self.metric)()
+        values = regression_scores(self.targets, pred, [self.metric], self.features.shape)[self.metric]
         return float(np.average(np.atleast_1d(values), weights=self.weights))
 
 
@@ -73,7 +78,7 @@ class BaseMhaFlnn(BaseFlnn):
         options = self.optimizer_paras if self.optimizer_paras is not None else {"epoch": 500, "pop_size": 50}
         return _OPTIMIZERS[self.optimizer](**options)
 
-    def fit(self, X, y, lb=-1.0, ub=1.0, save_population=False):
+    def fit(self, X, y, lb=None, ub=None, save_population=False):
         """Fit within scalar or per-parameter bounds using single, swarm, thread or process mode."""
         features, targets = self._prepare(X, y)
         classifier = is_classifier(self)
@@ -93,6 +98,8 @@ class BaseMhaFlnn(BaseFlnn):
             ):
                 raise ValueError("Provide nonnegative obj_weights with positive sum, one per output")
         size = (features.shape[1] + 1) * self.n_outputs_
+        lb = self.lb if lb is None else lb
+        ub = self.ub if ub is None else ub
         lower, upper = [np.broadcast_to(np.asarray(bound, dtype=float), (size,)).copy() for bound in (lb, ub)]
         if not (np.isfinite(lower).all() and np.isfinite(upper).all() and np.all(lower < upper)):
             raise ValueError("Bounds must be finite with lb < ub")
@@ -137,6 +144,8 @@ class MhaFlnnRegressor(RegressionMixin, BaseMhaFlnn):
         seed=None,
         mode="single",
         n_workers=None,
+        lb=-1.0,
+        ub=1.0,
     ):
         self.expand_name = expand_name
         self.n_funcs = n_funcs
@@ -149,6 +158,8 @@ class MhaFlnnRegressor(RegressionMixin, BaseMhaFlnn):
         self.seed = seed
         self.mode = mode
         self.n_workers = n_workers
+        self.lb = lb
+        self.ub = ub
 
 
 class MhaFlnnClassifier(ClassificationMixin, BaseMhaFlnn):
@@ -166,6 +177,8 @@ class MhaFlnnClassifier(ClassificationMixin, BaseMhaFlnn):
         seed=None,
         mode="single",
         n_workers=None,
+        lb=-1.0,
+        ub=1.0,
     ):
         self.expand_name = expand_name
         self.n_funcs = n_funcs
@@ -177,3 +190,5 @@ class MhaFlnnClassifier(ClassificationMixin, BaseMhaFlnn):
         self.seed = seed
         self.mode = mode
         self.n_workers = n_workers
+        self.lb = lb
+        self.ub = ub

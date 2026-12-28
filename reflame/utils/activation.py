@@ -50,7 +50,7 @@ def tanh(x):
 
 
 def hard_tanh(x, lower=-1.0, upper=1.0):
-    return np.where(x < lower, -1, np.where(x > upper, upper, x))
+    return np.clip(x, lower, upper)
 
 
 def sigmoid(x):
