@@ -12,6 +12,7 @@ from sklearn.metrics import accuracy_score, log_loss, r2_score
 from sklearn.model_selection import GridSearchCV, cross_val_score
 from sklearn.pipeline import make_pipeline
 
+from reflame import RidgeFlnnRegressor, RidgeFlnnClassifier
 from reflame import DataTransformer, FlnnClassifier, FlnnRegressor, MhaFlnnClassifier, MhaFlnnRegressor
 
 X = pd.DataFrame(np.random.default_rng(13).uniform(-1, 1, (60, 3)), columns=list("abc"))
@@ -19,6 +20,8 @@ Y = X.a + X.b**2
 LABELS = pd.Series(np.tile(["alpha", "gamma", "beta"], 20))
 OPTIONS = {"epoch": 2, "pop_size": 10}
 MODELS = [
+    RidgeFlnnRegressor(),
+    RidgeFlnnClassifier(),
     FlnnRegressor(max_epochs=3, seed=0),
     FlnnClassifier(max_epochs=3, seed=0),
     MhaFlnnRegressor(optimizer_paras=OPTIONS, seed=0),

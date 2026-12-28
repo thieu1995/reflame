@@ -10,4 +10,15 @@ from reflame.utils.data_toolkit import Data, DataTransformer
 from reflame.model.mha_flnn import MhaFlnnRegressor, MhaFlnnClassifier
 from reflame.model.standard_flnn import FlnnRegressor, FlnnClassifier
 
-__all__ = ["Data", "DataTransformer", "FlnnClassifier", "FlnnRegressor", "MhaFlnnClassifier", "MhaFlnnRegressor"]
+from reflame.model.ridge_flnn import RidgeFlnnClassifier, RidgeFlnnRegressor
+
+__all__ = [
+    "RidgeFlnnRegressor",
+    "RidgeFlnnClassifier",
+    "Data",
+    "DataTransformer",
+    "FlnnClassifier",
+    "FlnnRegressor",
+    "MhaFlnnClassifier",
+    "MhaFlnnRegressor",
+]
