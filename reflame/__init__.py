@@ -12,7 +12,11 @@ from reflame.model.standard_flnn import FlnnRegressor, FlnnClassifier
 
 from reflame.model.ridge_flnn import RidgeFlnnClassifier, RidgeFlnnRegressor
 
+from reflame.model.deep_flnn import DeepFlnnClassifier, DeepFlnnRegressor
+
 __all__ = [
+    "DeepFlnnRegressor",
+    "DeepFlnnClassifier",
     "RidgeFlnnRegressor",
     "RidgeFlnnClassifier",
     "Data",
