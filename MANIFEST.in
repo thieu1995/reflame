@@ -1,1 +1,5 @@
-include README.md LICENSE CODE_OF_CONDUCT.md ChangeLog.md examples.md
+include README.md LICENSE CODE_OF_CONDUCT.md ChangeLog.md CITATION.cff requirements.txt
+recursive-include examples *.py
+recursive-include tests *.py
+recursive-include docs/source *.py *.rst
+include docs/requirements.txt

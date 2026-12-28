@@ -16,3 +16,17 @@ reflame.model.standard\_flnn module
    :members:
    :undoc-members:
    :show-inheritance:
+
+Ridge FLNN
+----------
+
+.. automodule:: reflame.model.ridge_flnn
+   :members:
+   :inherited-members: BaseEstimator
+
+Deep FLNN
+---------
+
+.. automodule:: reflame.model.deep_flnn
+   :members:
+   :show-inheritance:

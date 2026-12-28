@@ -1,241 +1,142 @@
-============
-Installation
-============
-
-* Install the `current PyPI release <https://pypi.python.org/pypi/reflame />`_::
-
-   $ pip install reflame==1.0.1
-
-
-* Install directly from source code::
-
-   $ git clone https://github.com/thieu1995/reflame.git
-   $ cd reflame
-   $ python setup.py install
-
-* In case, you want to install the development version from Github::
-
-   $ pip install git+https://github.com/thieu1995/reflame
-
-
-After installation, you can import Reflame as any other Python module::
-
-   $ python
-   >>> import reflame
-   >>> reflame.__version__
-
-========
-Examples
-========
-
-In this section, we will explore the usage of the Reflame model with the assistance of a dataset. While all the
-preprocessing steps mentioned below can be replicated using Scikit-Learn, we have implemented some utility functions
-to provide users with convenience and faster usage.
-
-
-**Combine Reflame library like a normal library with scikit-learn**::
-
-	### Step 1: Importing the libraries
-	import pandas as pd
-	from sklearn.model_selection import train_test_split
-	from sklearn.preprocessing import MinMaxScaler, LabelEncoder
-	from reflame import FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
-
-	#### Step 2: Reading the dataset
-	dataset = pd.read_csv('Position_Salaries.csv')
-	X = dataset.iloc[:, 1:2].values
-	y = dataset.iloc[:, 2].values
-
-	#### Step 3: Next, split dataset into train and test set
-	X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=True, random_state=100)
-
-	#### Step 4: Feature Scaling
-	scaler_X = MinMaxScaler()
-	scaler_X.fit(X_train)
-	X_train = scaler_X.transform(X_train)
-	X_test = scaler_X.transform(X_test)
-
-	le_y = LabelEncoder()  # This is for classification problem only
-	le_y.fit(y)
-	y_train = le_y.transform(y_train)
-	y_test = le_y.transform(y_test)
-
-	#### Step 5: Fitting FLNN-based model to the dataset
-
-	##### 5.1: Use standard FLNN model for regression problem
-	regressor = FlnnRegressor(expand_name="chebyshev", n_funcs=4, act_name="elu",
-	                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-	regressor.fit(X_train, y_train)
-
-	##### 5.2: Use standard FLNN model for classification problem
-	classifer = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-	                      obj_name="BCEL", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-	classifer.fit(X_train, y_train)
-
-	##### 5.3: Use Metaheuristic-based FLNN model for regression problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_REG_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	model = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu",
-	                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-	regressor.fit(X_train, y_train)
-
-	##### 5.4: Use Metaheuristic-based FLNN model for classification problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-	                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-	classifier.fit(X_train, y_train)
-
-	#### Step 6: Predicting a new result
-	y_pred = regressor.predict(X_test)
-
-	y_pred_cls = classifier.predict(X_test)
-	y_pred_label = le_y.inverse_transform(y_pred_cls)
-
-	#### Step 7: Calculate metrics using score or scores functions.
-	print("Try my AS metric with score function")
-	print(regressor.score(X_test, y_test, method="AS"))
-
-	print("Try my multiple metrics with scores function")
-	print(classifier.scores(X_test, y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
-
-
-	import pandas as pd
-	from sklearn.model_selection import train_test_split
-	from sklearn.preprocessing import MinMaxScaler, LabelEncoder
-	from reflame import MhaFlnnRegressor, MhaFlnnClassifier
-
-	#### Step 2: Reading the dataset
-	dataset = pd.read_csv('Position_Salaries.csv')
-	X = dataset.iloc[:, 1:2].values
-	y = dataset.iloc[:, 2].values
-
-	#### Step 3: Next, split dataset into train and test set
-	X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=True, random_state=100)
-
-	#### Step 4: Feature Scaling
-	scaler_X = MinMaxScaler()
-	scaler_X.fit(X_train)
-	X_train = scaler_X.transform(X_train)
-	X_test = scaler_X.transform(X_test)
-
-	le_y = LabelEncoder()       # This is for classification problem only
-	le_y.fit(y)
-	y_train = le_y.transform(y_train)
-	y_test = le_y.transform(y_test)
-
-	#### Step 5: Fitting FLNN-based model to the dataset
-
-	##### 5.1: Use standard FLNN model for regression problem
-	regressor = FlnnRegressor(hidden_size=10, act_name="relu")
-	regressor.fit(X_train, y_train)
-
-	##### 5.2: Use standard FLNN model for classification problem
-	classifer = FlnnClassifier(hidden_size=10, act_name="tanh")
-	classifer.fit(X_train, y_train)
-
-	##### 5.3: Use Metaheuristic-based FLNN model for regression problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_REG_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	regressor = MhaFlnnRegressor(hidden_size=10, act_name="elu", obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras)
-	regressor.fit(X_train, y_train)
-
-	##### 5.4: Use Metaheuristic-based FLNN model for classification problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	classifier = MhaFlnnClassifier(hidden_size=10, act_name="elu", obj_name="KLDL", optimizer="BaseGA", optimizer_paras=opt_paras)
-	classifier.fit(X_train, y_train)
-
-	#### Step 6: Predicting a new result
-	y_pred = regressor.predict(X_test)
-
-	y_pred_cls = classifier.predict(X_test)
-	y_pred_label = le_y.inverse_transform(y_pred_cls)
-
-	#### Step 7: Calculate metrics using score or scores functions.
-	print("Try my AS metric with score function")
-	print(regressor.score(data.X_test, data.y_test, method="AS"))
-
-	print("Try my multiple metrics with scores function")
-	print(classifier.scores(data.X_test, data.y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
-
-
-
-**Utilities everything that Reflame provided**::
-
-	### Step 1: Importing the libraries
-	from reflame import Data, FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
-	from sklearn.datasets import load_digits
-
-	#### Step 2: Reading the dataset
-	X, y = load_digits(return_X_y=True)
-	data = Data(X, y)
-
-	#### Step 3: Next, split dataset into train and test set
-	data.split_train_test(test_size=0.2, shuffle=True, random_state=100)
-
-	#### Step 4: Feature Scaling
-	data.X_train, scaler_X = data.scale(data.X_train, scaling_methods=("minmax"))
-	data.X_test = scaler_X.transform(data.X_test)
-
-	data.y_train, scaler_y = data.encode_label(data.y_train)  # This is for classification problem only
-	data.y_test = scaler_y.transform(data.y_test)
-
-	#### Step 5: Fitting FLNN-based model to the dataset
-
-	##### 5.1: Use standard FLNN model for regression problem
-	regressor = FlnnRegressor(expand_name="chebyshev", n_funcs=4, act_name="tanh",
-	                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-	regressor.fit(data.X_train, data.y_train)
-
-	##### 5.2: Use standard FLNN model for classification problem
-	classifer = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="tanh",
-	                      obj_name="BCEL", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-	classifer.fit(data.X_train, data.y_train)
-
-	##### 5.3: Use Metaheuristic-based FLNN model for regression problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_REG_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	model = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu",
-	                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-	regressor.fit(data.X_train, data.y_train)
-
-	##### 5.4: Use Metaheuristic-based FLNN model for classification problem
-	print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-	print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-	opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-	classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-	                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-	classifier.fit(data.X_train, data.y_train)
-
-	#### Step 6: Predicting a new result
-	y_pred = regressor.predict(data.X_test)
-
-	y_pred_cls = classifier.predict(data.X_test)
-	y_pred_label = scaler_y.inverse_transform(y_pred_cls)
-
-	#### Step 7: Calculate metrics using score or scores functions.
-	print("Try my AS metric with score function")
-	print(regressor.score(data.X_test, data.y_test, method="AS"))
-
-	print("Try my multiple metrics with scores function")
-	print(classifier.scores(data.X_test, data.y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
-
-
-A real-world dataset contains features that vary in magnitudes, units, and range. We would suggest performing
-normalization when the scale of a feature is irrelevant or misleading. Feature Scaling basically helps to normalize
-the data within a particular range.
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
+Training and validation
+=======================
+
+Install the published package with ``python -m pip install reflame``. For this
+development branch, run ``python -m pip install -e ".[dev]"`` in the checkout.
+Python 3.8 or newer is required. The package uses Mealpy 3.1.0 or newer and
+PerMetrics 2.2.0 or newer.
+
+Choose a model
+--------------
+
+Each family provides a regressor and a classifier. Use the same input conventions
+and scikit-learn tools for all four families.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 23 43 34
+
+   * - Family
+     - What is fitted
+     - Main controls
+   * - Flnn
+     - One affine output layer using PyTorch mini-batches
+     - ``max_epochs``, ``batch_size``, ``optimizer``
+   * - MhaFlnn
+     - Output weights and biases by a Mealpy population search
+     - ``obj_name``, ``optimizer_paras``, ``mode``
+   * - RidgeFlnn
+     - Regularized least squares solved by SVD
+     - ``alpha``, ``fit_intercept``
+   * - DeepFlnn
+     - Hidden projections and output layer trained jointly by backpropagation
+     - ``hidden_sizes`` and PyTorch controls
+
+A classical functional link neural network (FLNN or FLANN) expands the inputs
+using fixed functions, then learns one output layer. The expansion order controls
+feature count. Increasing it keeps the network shallow. A typical random vector
+functional link network (RVFL) instead freezes random hidden projections and
+concatenates their outputs with the original inputs. Reflame uses deterministic
+basis functions. Even in the deep extension, all projection weights are learned.
+
+For background, see the descriptions of
+`classical FLANNs <https://www.sciencedirect.com/science/article/pii/S0925231220302861>`_
+and `RVFL architectures <https://www.sciencedirect.com/science/article/pii/S0020025515006799>`_.
+
+Transform inputs
+----------------
+
+Use finite numeric arrays or pandas frames shaped ``(samples, features)``.
+Keep the same columns and order at prediction time. Use an imputer or encoder
+inside the pipeline for missing or categorical features. Classifiers take a
+one-dimensional target of numeric or string labels. Regressors preserve
+single-output and multi-output shapes.
+
+The fitted model's ``transform_X(X)`` returns the input expansion in degree-major
+order. For ``p`` input columns and ``n_funcs=k``, it produces ``p * k`` columns.
+Choose 1 through 10 terms from ``chebyshev``, ``legendre``, ``gegenbauer``,
+``laguerre``, ``hermite``, ``power`` or ``trigonometric``. The last two retain
+the cumulative sums used in 1.0. Scale before expanding, especially at high
+orders. For Chebyshev features, try ``MinMaxScaler((-1, 1))``.
+
+Split and tune
+--------------
+
+Reserve the test set first. The scaler below learns only from the training rows
+in each fold. GridSearchCV refits the chosen configuration on the full training
+partition. Report the test score after model selection.
+
+.. literalinclude:: ../../../examples/exam_ridge_flnn.py
+   :language: python
+
+For regression, fit target transformations inside the search too. Predictions
+are converted back to the original units. The default score is R² for regression
+and accuracy for classification. Use a negative error scorer to minimize RMSE.
+
+.. literalinclude:: ../../../examples/exam_standard_flnn_regression_gridsearch.py
+   :language: python
+
+Validation and early stopping
+-----------------------------
+
+A deep layer projects its input through a trainable affine map and tanh, then
+expands each hidden coordinate using Chebyshev terms up to ``n_funcs``.
+The first input expansion uses ``expand_name``. The following example selects
+width and depth using a separate validation partition.
+
+.. literalinclude:: ../../../examples/exam_deep_flnn.py
+   :language: python
+
+For PyTorch models, set ``validation_fraction=0.2, patience=10`` to hold out
+20 percent of the rows received by fit. Classification splits are stratified.
+The best validation weights are restored even when patience is unset.
+Inspect ``loss_train_``, ``loss_validation_``, ``best_epoch_`` and ``n_iter_``.
+A pipeline fits preceding transformers before this internal split. Use the
+explicit split above for fully isolated validation. For ordered data use
+chronological partitions or TimeSeriesSplit and keep internal validation off.
+
+Seeds and parallelism
+---------------------
+
+Use an integer ``seed`` for PyTorch and Mealpy models. It controls initialization,
+shuffling and the internal validation split, or is passed to Mealpy's solve.
+Set ``random_state`` separately on external splitters. Ridge has no random step.
+Use the same software versions, hardware, optimizer and mode for repeat runs.
+Different Mealpy modes can update populations in different orders.
+
+.. literalinclude:: ../../../examples/exam_mha_parallel.py
+   :language: python
+
+* ``single`` is the default sequential mode. ``swarm`` evaluates a population sequentially.
+* ``thread`` and ``process`` distribute objective evaluations for compatible algorithms.
+  Use at least two workers. Mealpy limits process workers to CPU count minus one.
+  Keep a main guard for process execution and avoid nested worker pools.
+* Alternatively, set ``n_jobs`` on GridSearchCV or cross_val_score and use
+  ``mode="single"`` for each fit.
+* Pass scalar bounds or one bound per parameter to ``fit(X, y, lb=-1, ub=1)``.
+  Set bounds on the constructor to tune them in GridSearchCV.
+  The parameter count is ``(p * n_funcs + 1) * n_outputs``. Classifiers have one
+  output per class. For multiple regression targets, ``obj_weights`` specifies
+  relative weights for the mean objective. Inspect ``optimizer_`` for the fitted
+  optimizer and ``loss_train_`` for best fitness per epoch.
+
+Metrics and persistence
+-----------------------
+
+Use ``model.scores(X, y, ["AS", "F1S", "CEL", "BSL"])`` for classification.
+The probability columns follow ``classes_``. For precomputed predictions use
+``model.evaluate(y, model.predict_proba(X), ["CEL"])``. Binary classification
+uses the second class as positive. Multiclass precision, recall and F-scores
+use weighted averaging. Ridge classification applies softmax to fitted one-hot
+scores. Its probabilities are uncalibrated.
+
+Use ``model.score(X, y, method="RMSE")`` for positive regression errors.
+PerMetrics names and directions are available in ``SUPPORTED_REG_OBJECTIVES``
+and ``SUPPORTED_CLS_OBJECTIVES`` on the Mealpy classes. Check each metric's
+domain. For example, adjusted R² and residual standard error require more
+samples than expanded inputs plus one. Reflame uses the input expansion width
+for these statistics, which is only a proxy for deep model complexity.
+
+Use ``save_model`` and ``load_model`` for individual estimators in a compatible
+environment. Save the complete pipeline with joblib if preprocessing is needed.
+Only load trusted files.

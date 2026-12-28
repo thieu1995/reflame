@@ -2,22 +2,18 @@
 Citation Request
 ================
 
-Note::
-
-    If you want to understand how Metaheuristic is applied to Functional Link Neural Network, you need to read the paper
-	titled "A resource usage prediction system using functional-link and genetic algorithm neural network for multivariate cloud metrics".
-	The paper can be accessed at the following `this link <https://doi.org/10.1016/j.procs.2020.03.063>`_
+See the original `FLNN resource prediction paper <https://doi.org/10.1109/SOCA.2018.00014>`_.
 
 
 Please include these citations if you plan to use this library::
 
-	@software{nguyen_van_thieu_2023_8249046,
+	@software{nguyen_van_thieu_2023_10067995,
 	  author       = {Nguyen Van Thieu},
 	  title        = {Revolutionizing Functional Link Neural Network by Metaheuristic Algorithms: reflame - A Python Library},
 	  month        = 11,
 	  year         = 2023,
 	  publisher    = {Zenodo},
-	  doi          = {10.5281/zenodo.8249045},
+	  doi          = {10.5281/zenodo.10067995},
 	  url          = {https://github.com/thieu1995/reflame}
 	}
 
@@ -51,7 +47,7 @@ Please include these citations if you plan to use this library::
 		url={https://doi.org/10.1109/SOCA.2018.00014},
 		doi={10.1109/SOCA.2018.00014}
 	}
-```
+
 
 If you have an open-ended or a research question, you can contact me via nguyenthieu2102@gmail.com
 
@@ -83,13 +79,3 @@ License
 =======
 
 The project is licensed under GNU General Public License (GPL) V3 license.
-
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4

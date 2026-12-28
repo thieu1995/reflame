@@ -6,13 +6,13 @@
 
 ---
 
-[![GitHub release](https://img.shields.io/badge/release-1.0.1-yellow.svg)](https://github.com/thieu1995/reflame/releases)
-[![Wheel](https://img.shields.io/pypi/wheel/gensim.svg)](https://pypi.python.org/pypi/reflame) 
+[![GitHub release](https://img.shields.io/github/v/release/thieu1995/reflame?logo=github)](https://github.com/thieu1995/reflame/releases)
+[![Wheel](https://img.shields.io/pypi/wheel/reflame.svg)](https://pypi.org/project/reflame/)
 [![PyPI version](https://badge.fury.io/py/reflame.svg)](https://badge.fury.io/py/reflame)
-![PyPI - Python Version](https://img.shields.io/pypi/pyversions/reflame.svg)
+![PyPI - Python Version](https://img.shields.io/pypi/pyversions/reflame.svg?logo=python)
 ![PyPI - Status](https://img.shields.io/pypi/status/reflame.svg)
 ![PyPI - Downloads](https://img.shields.io/pypi/dm/reflame.svg)
-[![Downloads](https://pepy.tech/badge/reflame)](https://pepy.tech/project/reflame)
+[![Downloads](https://static.pepy.tech/badge/reflame)](https://pepy.tech/projects/reflame)
 [![Tests & Publishes to PyPI](https://github.com/thieu1995/reflame/actions/workflows/publish-package.yaml/badge.svg)](https://github.com/thieu1995/reflame/actions/workflows/publish-package.yaml)
 ![GitHub Release Date](https://img.shields.io/github/release-date/thieu1995/reflame.svg)
 [![Documentation Status](https://readthedocs.org/projects/reflame/badge/?version=latest)](https://reflame.readthedocs.io/en/latest/?badge=latest)
@@ -29,14 +29,13 @@ provides a comparable alternative to the traditional FLNN network and is compati
 With Reflame, you can perform searches and hyperparameter tuning using the functionalities provided by the Scikit-Learn library.
 
 * **Free software:** GNU General Public License (GPL) V3 license
-* **Provided Estimator**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
+* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier
 * **Total Official Metaheuristic-based Flnn Regression**: > 200 Models 
 * **Total Official Metaheuristic-based Flnn Classification**: > 200 Models
-* **Supported performance metrics**: >= 67 (47 regressions and 20 classifications)
-* **Supported objective functions (as fitness functions or loss functions)**: >= 67 (47 regressions and 20 classifications)
+* **PerMetrics 2.2.0 objectives**: 55 regression and 28 classification names, including aliases
 * **Documentation:** https://reflame.readthedocs.io
 * **Python versions:** >= 3.8.x
-* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy, permetrics, torch, skorch
+* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, torch
 
 
 # Citation Request 
@@ -49,13 +48,13 @@ The paper can be accessed at the following [this link](https://doi.org/10.1109/S
 Please include these citations if you plan to use this library:
 
 ```code
-@software{nguyen_van_thieu_2023_8249046,
+@software{nguyen_van_thieu_2023_10067995,
   author       = {Nguyen Van Thieu},
   title        = {Revolutionizing Functional Link Neural Network by Metaheuristic Algorithms: reflame - A Python Library},
   month        = 11,
   year         = 2023,
   publisher    = {Zenodo},
-  doi          = {10.5281/zenodo.8249045},
+  doi          = {10.5281/zenodo.10067995},
   url          = {https://github.com/thieu1995/reflame}
 }
 
@@ -94,21 +93,21 @@ Please include these citations if you plan to use this library:
 
 # Installation
 
-* Install the [current PyPI release](https://pypi.python.org/pypi/reflame):
+* Install the [current PyPI release](https://pypi.org/project/reflame/):
 ```sh 
-$ pip install reflame==1.0.1
+$ python -m pip install reflame
 ```
 
 * Install directly from source code
 ```sh 
 $ git clone https://github.com/thieu1995/reflame.git
 $ cd reflame
-$ python setup.py install
+$ python -m pip install .
 ```
 
 * In case, you want to install the development version from Github:
 ```sh 
-$ pip install git+https://github.com/thieu1995/reflame 
+$ python -m pip install git+https://github.com/thieu1995/reflame.git@dev/1.1.0
 ```
 
 After installation, you can import Reflame as any other Python module:
@@ -129,15 +128,13 @@ to provide users with convenience and faster usage.
 
 ```python
 ### Step 1: Importing the libraries
-import pandas as pd
+from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import MinMaxScaler, LabelEncoder
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from reflame import FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
 
 #### Step 2: Reading the dataset
-dataset = pd.read_csv('Position_Salaries.csv')
-X = dataset.iloc[:, 1:2].values
-y = dataset.iloc[:, 2].values
+X, y = load_diabetes(return_X_y=True)
 
 #### Step 3: Next, split dataset into train and test set
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=True, random_state=100)
@@ -148,29 +145,30 @@ scaler_X.fit(X_train)
 X_train = scaler_X.transform(X_train)
 X_test = scaler_X.transform(X_test)
 
-le_y = LabelEncoder()  # This is for classification problem only
-le_y.fit(y)
-y_train = le_y.transform(y_train)
-y_test = le_y.transform(y_test)
+# For a separate binary task, determine the threshold from training targets only.
+threshold = y_train.mean()
+labels_train, labels_test = y_train > threshold, y_test > threshold
+scaler_y = StandardScaler().fit(y_train[:, None])
+y_train = scaler_y.transform(y_train[:, None]).ravel()
 
 #### Step 5: Fitting FLNN-based model to the dataset
 
 ##### 5.1: Use standard FLNN model for regression problem
 regressor = FlnnRegressor(expand_name="chebyshev", n_funcs=4, act_name="elu",
-                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
+                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
 regressor.fit(X_train, y_train)
 
 ##### 5.2: Use standard FLNN model for classification problem 
-classifer = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                      obj_name="BCEL", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-classifer.fit(X_train, y_train)
+classifier = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
+                      obj_name="CEL", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
+classifier.fit(X_train, labels_train)
 
 ##### 5.3: Use Metaheuristic-based FLNN model for regression problem
 print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-print(MhaFlnnClassifier.SUPPORTED_REG_OBJECTIVES)
+print(MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES)
 opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-model = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu", 
-                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
+regressor = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu",
+                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
 regressor.fit(X_train, y_train)
 
 ##### 5.4: Use Metaheuristic-based FLNN model for classification problem
@@ -178,36 +176,35 @@ print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
 print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
 opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
 classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-classifier.fit(X_train, y_train)
+                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
+classifier.fit(X_train, labels_train)
 
 #### Step 6: Predicting a new result
-y_pred = regressor.predict(X_test)
+y_pred = scaler_y.inverse_transform(regressor.predict(X_test)[:, None]).ravel()
 
 y_pred_cls = classifier.predict(X_test)
-y_pred_label = le_y.inverse_transform(y_pred_cls)
 
 #### Step 7: Calculate metrics using score or scores functions.
 print("Try my AS metric with score function")
-print(regressor.score(X_test, y_test, method="AS"))
+print(classifier.score(X_test, labels_test, method="AS"))
 
 print("Try my multiple metrics with scores function")
-print(classifier.scores(X_test, y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
+print(classifier.scores(X_test, labels_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
 ```
 
 #### Utilities everything that Reflame provided
 
 ```python
 ### Step 1: Importing the libraries
-from reflame import Data, FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
-from sklearn.datasets import load_digits
+from reflame import Data, FlnnClassifier, MhaFlnnClassifier
+from sklearn.datasets import load_iris
 
 #### Step 2: Reading the dataset
-X, y = load_digits(return_X_y=True)
+X, y = load_iris(return_X_y=True)
 data = Data(X, y)
 
 #### Step 3: Next, split dataset into train and test set
-data.split_train_test(test_size=0.2, shuffle=True, random_state=100)
+data.split_train_test(test_size=0.2, shuffle=True, stratify=y, random_state=100)
 
 #### Step 4: Feature Scaling
 data.X_train, scaler_X = data.scale(data.X_train, scaling_methods=("minmax"))
@@ -218,41 +215,26 @@ data.y_test = scaler_y.transform(data.y_test)
 
 #### Step 5: Fitting FLNN-based model to the dataset
 
-##### 5.1: Use standard FLNN model for regression problem
-regressor = FlnnRegressor(expand_name="chebyshev", n_funcs=4, act_name="tanh",
-                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-regressor.fit(data.X_train, data.y_train)
+##### 5.1: Use standard FLNN model for classification problem
+classifier = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="tanh",
+                      obj_name="CEL", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
+classifier.fit(data.X_train, data.y_train)
 
-##### 5.2: Use standard FLNN model for classification problem 
-classifer = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="tanh",
-                      obj_name="BCEL", max_epochs=100, batch_size=32, optimizer="SGD", verbose=True)
-classifer.fit(data.X_train, data.y_train)
-
-##### 5.3: Use Metaheuristic-based FLNN model for regression problem
-print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-print(MhaFlnnClassifier.SUPPORTED_REG_OBJECTIVES)
-opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-model = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu", 
-                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
-regressor.fit(data.X_train, data.y_train)
-
-##### 5.4: Use Metaheuristic-based FLNN model for classification problem
+##### 5.2: Use Metaheuristic-based FLNN model for classification problem
 print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
 print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
 opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
 classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, verbose=True)
+                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
 classifier.fit(data.X_train, data.y_train)
 
 #### Step 6: Predicting a new result
-y_pred = regressor.predict(data.X_test)
-
 y_pred_cls = classifier.predict(data.X_test)
 y_pred_label = scaler_y.inverse_transform(y_pred_cls)
 
 #### Step 7: Calculate metrics using score or scores functions.
 print("Try my AS metric with score function")
-print(regressor.score(data.X_test, data.y_test, method="AS"))
+print(classifier.score(data.X_test, data.y_test, method="AS"))
 
 print("Try my multiple metrics with scores function")
 print(classifier.scores(data.X_test, data.y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
@@ -274,45 +256,33 @@ print(MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES)
 print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
 ```
 
-2) I got this type of error
-```python
-raise ValueError("Existed at least one new label in y_pred.")
-ValueError: Existed at least one new label in y_pred.
-``` 
-How to solve this?
+2) How do I avoid unseen labels during classification?
 
-+ This occurs only when you are working on a classification problem with a small dataset that has many classes. For 
-  instance, the "Zoo" dataset contains only 101 samples, but it has 7 classes. If you split the dataset into a 
-  training and testing set with a ratio of around 80% - 20%, there is a chance that one or more classes may appear 
-  in the testing set but not in the training set. As a result, when you calculate the performance metrics, you may 
-  encounter this error. You cannot predict or assign new data to a new label because you have no knowledge about the 
-  new label. There are several solutions to this problem.
+Use a stratified split when every class has enough examples. Fit preprocessing and any
+resampling on the training partition of each fold. Keep the final test set untouched.
+Classifiers accept string labels directly.
 
-+ 1st: Use the SMOTE method to address imbalanced data and ensure that all classes have the same number of samples.
+### New in 1.1.0
+
+The original FLNN uses a fixed expansion and one learned output layer. Ridge fits
+that layer by regularized least squares. Deep FLNN learns additional projections
+between functional expansions. All three use deterministic feature functions.
 
 ```python
-import pandas as pd
-from imblearn.over_sampling import SMOTE
-from reflame import Data
+from sklearn.datasets import load_iris
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from reflame import DataTransformer, RidgeFlnnClassifier, DeepFlnnClassifier
 
-dataset = pd.read_csv('examples/dataset.csv', index_col=0).values
-X, y = dataset[:, 0:-1], dataset[:, -1]
-
-X_new, y_new = SMOTE().fit_resample(X, y)
-data = Data(X_new, y_new)
+X, y = load_iris(return_X_y=True)
+for model in (RidgeFlnnClassifier(alpha=0.1), DeepFlnnClassifier(hidden_sizes=(12,), seed=42)):
+    pipe = make_pipeline(DataTransformer("minmax"), model)
+    print(cross_val_score(pipe, X, y, cv=3).mean())
 ```
 
-+ 2nd: Use different random_state numbers in split_train_test() function.
-
-```python
-import pandas as pd
-from reflame import Data
-
-dataset = pd.read_csv('examples/dataset.csv', index_col=0).values
-X, y = dataset[:, 0:-1], dataset[:, -1]
-data = Data(X, y)
-data.split_train_test(test_size=0.2, random_state=10)  # Try different random_state value 
-```
+Regressors now use R² for `score(X, y)`. Use `score(X, y, method="RMSE")` for RMSE.
+For parallel Mealpy evaluation, set `mode="thread", n_workers=2, seed=42`.
+See [training and validation](docs/source/pages/quick_start.rst) for more examples.
 
 
 # Support (questions, problems)

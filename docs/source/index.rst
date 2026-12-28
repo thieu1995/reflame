@@ -6,16 +6,16 @@
 Welcome to Reflame's documentation!
 ====================================
 
-.. image:: https://img.shields.io/badge/release-1.0.1-yellow.svg
+.. image:: https://img.shields.io/github/v/release/thieu1995/reflame?logo=github
    :target: https://github.com/thieu1995/reflame/releases
 
-.. image:: https://img.shields.io/pypi/wheel/gensim.svg
-   :target: https://pypi.python.org/pypi/reflame
+.. image:: https://img.shields.io/pypi/wheel/reflame.svg
+   :target: https://pypi.org/project/reflame/
 
 .. image:: https://badge.fury.io/py/reflame.svg
    :target: https://badge.fury.io/py/reflame
 
-.. image:: https://img.shields.io/pypi/pyversions/reflame.svg
+.. image:: https://img.shields.io/pypi/pyversions/reflame.svg?logo=python
    :target: https://www.python.org/
 
 .. image:: https://img.shields.io/pypi/status/reflame.svg
@@ -27,8 +27,8 @@ Welcome to Reflame's documentation!
 .. image:: https://github.com/thieu1995/reflame/actions/workflows/publish-package.yaml/badge.svg
    :target: https://github.com/thieu1995/reflame/actions/workflows/publish-package.yaml
 
-.. image:: https://pepy.tech/badge/reflame
-   :target: https://pepy.tech/project/reflame
+.. image:: https://static.pepy.tech/badge/reflame
+   :target: https://pepy.tech/projects/reflame
 
 .. image:: https://img.shields.io/github/release-date/thieu1995/reflame.svg
    :target: https://img.shields.io/github/release-date/thieu1995/reflame.svg
@@ -58,14 +58,13 @@ provides a comparable alternative to the traditional FLNN network and is compati
 With Reflame, you can perform searches and hyperparameter tuning using the functionalities provided by the Scikit-Learn library.
 
 * **Free software:** GNU General Public License (GPL) V3 license
-* **Provided Estimator**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
+* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier
 * **Total Official Metaheuristic-based Flnn Regression**: > 200 Models
 * **Total Official Metaheuristic-based Flnn Classification**: > 200 Models
-* **Supported performance metrics**: >= 67 (47 regressions and 20 classifications)
-* **Supported objective functions (as fitness functions or loss functions)**: >= 67 (47 regressions and 20 classifications)
+* **PerMetrics 2.2.0 objectives**: 55 regression and 28 classification names, including aliases
 * **Documentation:** https://reflame.readthedocs.io
 * **Python versions:** >= 3.8.x
-* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy, permetrics, torch, skorch
+* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, torch
 
 
 .. toctree::
