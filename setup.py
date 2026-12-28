@@ -15,7 +15,7 @@ def readme():
 
 setup(
     name="reflame",
-    version="1.0.1",
+    version="1.1.0",
     author="Thieu",
     author_email="nguyenthieu2102@gmail.com",
     description="Revolutionizing Functional Link Neural Network by Metaheuristic Algorithms: reflame - A Python Library",
@@ -23,9 +23,9 @@ setup(
     long_description_content_type="text/markdown",
     keywords=["functional link neural network", "machine learning", "artificial intelligence",
               "deep learning", "neural networks", "single hidden layer network",
-              "random projection", "FLANN", "functional link artificial neural network", "classification", "regression",
+              "FLANN", "functional link artificial neural network", "classification", "regression",
               "supervised learning", "online learning", "generalization", "ensemble learning",
-              "optimization algorithms", "Kernel FLNN", "Cross-validation"
+              "optimization algorithms", "Kernel FLNN", "Cross-validation",
               "Genetic algorithm (GA)", "Particle swarm optimization (PSO)", "Ant colony optimization (ACO)",
               "Differential evolution (DE)", "Simulated annealing", "Grey wolf optimizer (GWO)",
               "Whale Optimization Algorithm (WOA)", "confusion matrix", "recall", "precision", "accuracy",
@@ -57,6 +57,9 @@ setup(
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Topic :: System :: Benchmark",
         "Topic :: Scientific/Engineering",
         "Topic :: Scientific/Engineering :: Mathematics",
@@ -69,11 +72,11 @@ setup(
         "Topic :: Software Development :: Libraries :: Python Modules",
         "Topic :: Utilities",
     ],
-    install_requires=["numpy>=1.17.1", "scipy>=1.7.1", "scikit-learn>=1.0.2",
-                      "pandas>=1.3.5", "mealpy>=3.0.1", "permetrics>=1.5.0",
-                      "torch>=2.0.0", "skorch>=0.13.0"],
+    install_requires=["numpy>=1.24.4", "scipy>=1.10.1", "scikit-learn>=1.3.2",
+                      "pandas>=1.3.5", "mealpy>=3.1.0", "permetrics>=2.2.0",
+                      "torch>=2.0.0"],
     extras_require={
-        "dev": ["pytest>=7.0", "pytest-cov==4.0.0", "flake8>=4.0.1"],
+        "dev": ["pytest>=7.0", "pytest-cov>=5", "flake8>=6"],
     },
     python_requires='>=3.8',
 )

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 21:39, 10/08/2023 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import operator
@@ -26,7 +26,7 @@ def is_in_bound(value, bound):
 
 
 def is_str_in_list(value: str, my_list: list):
-    if type(value) == str and my_list is not None:
+    if type(value) is str and my_list is not None:
         return True if value in my_list else False
     return False
 
@@ -69,7 +69,7 @@ def check_bool(name: str, value: bool, bound=(True, False)):
 
 def check_tuple_int(name: str, values: tuple, bounds=None):
     if type(values) in [tuple, list] and len(values) > 1:
-        value_flag = [type(item) == int for item in values]
+        value_flag = [type(item) is int for item in values]
         if np.all(value_flag):
             if bounds is not None and len(bounds) == len(values):
                 value_flag = [is_in_bound(item, bound) for item, bound in zip(values, bounds)]

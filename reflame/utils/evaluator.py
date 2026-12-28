@@ -1,26 +1,26 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 06:52, 10/08/2023 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
-from sklearn.model_selection import cross_val_score
-from sklearn.model_selection import cross_val_predict
-from sklearn.model_selection import cross_validate
-from sklearn.model_selection import learning_curve
-from sklearn.model_selection import permutation_test_score
-from sklearn.model_selection import validation_curve
 from permetrics.regression import RegressionMetric
 from permetrics.classification import ClassificationMetric
 
 
 def get_metrics(problem, y_true, y_pred, metrics=None, testcase="test"):
+    if not isinstance(metrics, (dict, tuple, list)):
+        raise ValueError("Provide metric names or a dictionary of options")
     if problem == "regression":
         evaluator = RegressionMetric(y_true, y_pred)
-        paras = [{"decimal": 4}, ] * len(metrics)
+        paras = [
+            {"decimal": 4},
+        ] * len(metrics)
     else:
         evaluator = ClassificationMetric(y_true, y_pred)
-        paras = [{"average": "weighted"}, ] * len(metrics)
+        paras = [
+            {"average": "weighted"},
+        ] * len(metrics)
     if type(metrics) is dict:
         result = evaluator.get_metrics_by_dict(metrics)
     elif type(metrics) in (tuple, list):

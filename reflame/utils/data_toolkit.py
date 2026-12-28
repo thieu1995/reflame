@@ -1,22 +1,23 @@
 #!/usr/bin/env python
-# Created by "Thieu" at 18:17, 24/10/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+# Created by "Thieu" at 18:17, 24/10/2023 ----------%
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import numpy as np
 from sklearn.model_selection import train_test_split
-from scipy.stats import boxcox, yeojohnson
-from scipy.special import inv_boxcox
+from sklearn.preprocessing import PowerTransformer
+from sklearn.utils.validation import check_is_fitted, check_array
+from reflame.utils.validation import validate_data
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler
 
 
 class TimeSeriesDifferencer:
-
     def __init__(self, interval=1):
         if interval < 1:
             raise ValueError("Interval for differencing must be at least 1.")
+        self.original_data = None
         self.interval = interval
 
     def difference(self, X):
@@ -26,7 +27,12 @@ class TimeSeriesDifferencer:
     def inverse_difference(self, diff_data):
         if self.original_data is None:
             raise ValueError("Original data is required for inversion.")
-        return np.array([diff_data[i - self.interval] + self.original_data[i - self.interval] for i in range(self.interval, len(self.original_data))])
+        return np.array(
+            [
+                diff_data[i - self.interval] + self.original_data[i - self.interval]
+                for i in range(self.interval, len(self.original_data))
+            ]
+        )
 
 
 class FeatureEngineering:
@@ -80,7 +86,9 @@ class LabelEncoder:
 
     @staticmethod
     def check_y(y):
-        y = np.squeeze(np.asarray(y))
+        y = np.asarray(y)
+        if y.ndim == 2 and y.shape[1] == 1:
+            y = y.ravel()
         if y.ndim != 1:
             raise ValueError("y label should have shape like 1-D vector.")
         return y
@@ -97,6 +105,7 @@ class LabelEncoder:
         y = self.check_y(y)
         self.unique_labels = np.unique(y)
         self.label_to_index = {label: i for i, label in enumerate(self.unique_labels)}
+        return self
 
     def transform(self, y):
         """
@@ -157,6 +166,7 @@ class ObjectiveScaler:
     """
     For label scaler in classification (binary and multiple classification)
     """
+
     def __init__(self, obj_name="sigmoid", ohe_scaler=None):
         """
         ohe_scaler: Need to be an instance of One-Hot-Encoder for softmax scaler (multiple classification problem)
@@ -189,8 +199,7 @@ class ObjectiveScaler:
         return data
 
 
-class Log1pScaler(BaseEstimator, TransformerMixin):
-
+class Log1pScaler(TransformerMixin, BaseEstimator):
     def fit(self, X, y=None):
         # LogETransformer doesn't require fitting, so we simply return self.
         return self
@@ -204,8 +213,7 @@ class Log1pScaler(BaseEstimator, TransformerMixin):
         return np.expm1(X)
 
 
-class LogeScaler(BaseEstimator, TransformerMixin):
-
+class LogeScaler(TransformerMixin, BaseEstimator):
     def fit(self, X, y=None):
         # LogETransformer doesn't require fitting, so we simply return self.
         return self
@@ -219,8 +227,7 @@ class LogeScaler(BaseEstimator, TransformerMixin):
         return np.exp(X)
 
 
-class SqrtScaler(BaseEstimator, TransformerMixin):
-
+class SqrtScaler(TransformerMixin, BaseEstimator):
     def fit(self, X, y=None):
         # SqrtScaler doesn't require fitting, so we simply return self.
         return self
@@ -231,52 +238,37 @@ class SqrtScaler(BaseEstimator, TransformerMixin):
 
     def inverse_transform(self, X):
         # Apply the square of each element to reverse the square root transformation
-        return X ** 2
+        return X**2
 
 
-class BoxCoxScaler(BaseEstimator, TransformerMixin):
-
+class BoxCoxScaler(TransformerMixin, BaseEstimator):
     def __init__(self, lmbda=None):
         self.lmbda = lmbda
 
+    method = "box-cox"
+
     def fit(self, X, y=None):
-        # Estimate the lambda parameter from the data if not provided
+        X = validate_data(self, X, dtype=float)
+        self.transformer_ = PowerTransformer(method=self.method, standardize=False)
         if self.lmbda is None:
-            _, self.lmbda = boxcox(X.flatten())
+            self.transformer_.fit(X)
+        else:
+            self.transformer_.lambdas_ = np.full(X.shape[1], self.lmbda, dtype=float)
+            self.transformer_.n_features_in_ = X.shape[1]
         return self
 
     def transform(self, X):
-        # Apply the Box-Cox transformation to the data
-        X_new = boxcox(X.flatten(), lmbda=self.lmbda)
-        return X_new.reshape(X.shape)
+        return self.transformer_.transform(X)
 
     def inverse_transform(self, X):
-        # Inverse transform using the original lambda parameter
-        return inv_boxcox(X, self.lmbda)
+        return self.transformer_.inverse_transform(X)
 
 
-class YeoJohnsonScaler(BaseEstimator, TransformerMixin):
-
-    def __init__(self, lmbda=None):
-        self.lmbda = lmbda
-
-    def fit(self, X, y=None):
-        # Estimate the lambda parameter from the data if not provided
-        if self.lmbda is None:
-            _, self.lmbda = yeojohnson(X.flatten())
-        return self
-
-    def transform(self, X):
-        # Apply the Yeo-Johnson transformation to the data
-        X_new = boxcox(X.flatten(), lmbda=self.lmbda)
-        return X_new.reshape(X.shape)
-
-    def inverse_transform(self, X):
-        # Inverse transform using the original lambda parameter
-        return inv_boxcox(X, self.lmbda)
+class YeoJohnsonScaler(BoxCoxScaler):
+    method = "yeo-johnson"
 
 
-class SinhArcSinhScaler(BaseEstimator, TransformerMixin):
+class SinhArcSinhScaler(TransformerMixin, BaseEstimator):
     # https://stats.stackexchange.com/questions/43482/transformation-to-increase-kurtosis-and-skewness-of-normal-r-v
     def __init__(self, epsilon=0.1, delta=1.0):
         self.epsilon = epsilon
@@ -292,55 +284,59 @@ class SinhArcSinhScaler(BaseEstimator, TransformerMixin):
         return np.sinh((np.arcsinh(X) + self.epsilon) / self.delta)
 
 
-class DataTransformer(BaseEstimator, TransformerMixin):
+class DataTransformer(TransformerMixin, BaseEstimator):
+    SUPPORTED_SCALERS = {
+        "standard": StandardScaler,
+        "minmax": MinMaxScaler,
+        "max-abs": MaxAbsScaler,
+        "log1p": Log1pScaler,
+        "loge": LogeScaler,
+        "sqrt": SqrtScaler,
+        "sinh-arc-sinh": SinhArcSinhScaler,
+        "robust": RobustScaler,
+        "box-cox": BoxCoxScaler,
+        "yeo-johnson": YeoJohnsonScaler,
+    }
 
-    SUPPORTED_SCALERS = {"standard": StandardScaler, "minmax": MinMaxScaler, "max-abs": MaxAbsScaler,
-                         "log1p": Log1pScaler, "loge": LogeScaler, "sqrt": SqrtScaler,
-                         "sinh-arc-sinh": SinhArcSinhScaler, "robust": RobustScaler,
-                         "box-cox": BoxCoxScaler, "yeo-johnson": YeoJohnsonScaler}
-
-    def __init__(self, scaling_methods=('standard', ), list_dict_paras=None):
-        if type(scaling_methods) is str:
-            if list_dict_paras is None:
-                self.list_dict_paras = [{}]
-            elif type(list_dict_paras) is dict:
-                self.list_dict_paras = [list_dict_paras]
-            else:
-                raise TypeError(f"You use only 1 scaling method, the list_dict_paras should be dict of parameter for that scaler.")
-            self.scaling_methods = [scaling_methods]
-        elif type(scaling_methods) in (tuple, list, np.ndarray):
-            if list_dict_paras is None:
-                self.list_dict_paras = [{}, ]*len(scaling_methods)
-            elif type(list_dict_paras) in (tuple, list, np.ndarray):
-                self.list_dict_paras = list(list_dict_paras)
-            else:
-                raise TypeError(f"Invalid type of list_dict_paras. Supported type are: tuple, list, or np.ndarray of parameter dict")
-            self.scaling_methods = list(scaling_methods)
-        else:
-            raise TypeError(f"Invalid type of scaling_methods. Supported type are: str, tuple, list, or np.ndarray")
-
-        self.scalers = [self._get_scaler(technique, paras) for (technique, paras) in zip(self.scaling_methods, self.list_dict_paras)]
-
-    def _get_scaler(self, technique, paras):
-        if technique in self.SUPPORTED_SCALERS.keys():
-            if type(paras) is not dict:
-                paras = {}
-            return self.SUPPORTED_SCALERS[technique](**paras)
-        else:
-            raise ValueError(f"Invalid scaling technique. Supported techniques are {self.SUPPORTED_SCALERS.keys()}")
+    def __init__(self, scaling_methods=("standard",), list_dict_paras=None):
+        self.scaling_methods = scaling_methods
+        self.list_dict_paras = list_dict_paras
 
     def fit(self, X, y=None):
-        for idx, _ in enumerate(self.scalers):
-            X = self.scalers[idx].fit_transform(X)
+        X = validate_data(self, X, dtype=float, copy=True)
+        methods = [self.scaling_methods] if isinstance(self.scaling_methods, str) else self.scaling_methods
+        params = self.list_dict_paras
+        if params is None:
+            params = [None] * len(methods)
+        elif isinstance(params, dict):
+            params = [params]
+        if not len(methods) or len(methods) != len(params):
+            raise ValueError("Provide one parameter dictionary per scaling method")
+        scalers = []
+        for method, options in zip(methods, params):
+            if method not in self.SUPPORTED_SCALERS:
+                raise ValueError(f"Unknown scaling method {method}")
+            scaler = self.SUPPORTED_SCALERS[method](**({} if options is None else options))
+            X = scaler.fit_transform(X)
+            if not np.isfinite(X).all():
+                raise ValueError(f"Invalid input domain for {method}")
+            scalers.append(scaler)
+        self.scalers_ = scalers
         return self
 
     def transform(self, X):
-        for scaler in self.scalers:
+        check_is_fitted(self, "scalers_")
+        X = validate_data(self, X, reset=False, dtype=float, copy=True)
+        for scaler in self.scalers_:
             X = scaler.transform(X)
         return X
 
     def inverse_transform(self, X):
-        for scaler in reversed(self.scalers):
+        check_is_fitted(self, "scalers_")
+        X = check_array(X, dtype=float, copy=True)
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError("Unexpected number of transformed features")
+        for scaler in reversed(self.scalers_):
             X = scaler.inverse_transform(X)
         return X
 
@@ -358,9 +354,7 @@ class Data:
         The labels of your data
     """
 
-    SUPPORT = {
-        "scaler": list(DataTransformer.SUPPORTED_SCALERS.keys())
-    }
+    SUPPORT = {"scaler": list(DataTransformer.SUPPORTED_SCALERS.keys())}
 
     def __init__(self, X=None, y=None, name="Unknown"):
         self.X = X
@@ -372,38 +366,50 @@ class Data:
     def check_y(y):
         if y is None:
             return y
-        y = np.squeeze(np.asarray(y))
+        y = np.asarray(y)
+        if y.ndim == 2 and y.shape[1] == 1:
+            y = y.ravel()
         if y.ndim == 1:
             y = np.reshape(y, (-1, 1))
         return y
 
     @staticmethod
-    def scale(X, scaling_methods=('standard', ), list_dict_paras=None):
-        X = np.squeeze(np.asarray(X))
+    def scale(X, scaling_methods=("standard",), list_dict_paras=None):
+        X = np.asarray(X)
         if X.ndim == 1:
             X = np.reshape(X, (-1, 1))
-        if X.ndim >= 3:
-            raise TypeError(f"Invalid X data type. It should be array-like with shape (n samples, m features)")
+        if X.ndim != 2:
+            raise TypeError("Invalid X data type. It should be array-like with shape (n samples, m features)")
         scaler = DataTransformer(scaling_methods=scaling_methods, list_dict_paras=list_dict_paras)
         data = scaler.fit_transform(X)
         return data, scaler
 
     @staticmethod
     def encode_label(y):
-        y = np.squeeze(np.asarray(y))
+        y = np.asarray(y)
+        if y.ndim == 2 and y.shape[1] == 1:
+            y = y.ravel()
         if y.ndim != 1:
-            raise TypeError(f"Invalid y data type. It should be a vector / array-like with shape (n samples,)")
+            raise TypeError("Invalid y data type. It should be a vector / array-like with shape (n samples,)")
         scaler = LabelEncoder()
         data = scaler.fit_transform(y)
         return data, scaler
 
-    def split_train_test(self, test_size=0.2, train_size=None,
-                         random_state=41, shuffle=True, stratify=None, inplace=True):
+    def split_train_test(
+        self, test_size=0.2, train_size=None, random_state=41, shuffle=True, stratify=None, inplace=True
+    ):
         """
         The wrapper of the split_train_test function in scikit-learn library.
         """
-        self.X_train, self.X_test, self.y_train, self.y_test = train_test_split(self.X, self.y, test_size=test_size,
-                        train_size=train_size, random_state=random_state, shuffle=shuffle, stratify=stratify)
+        self.X_train, self.X_test, self.y_train, self.y_test = train_test_split(
+            self.X,
+            self.y,
+            test_size=test_size,
+            train_size=train_size,
+            random_state=random_state,
+            shuffle=shuffle,
+            stratify=stratify,
+        )
         if not inplace:
             return self.X_train, self.X_test, self.y_train, self.y_test
 
