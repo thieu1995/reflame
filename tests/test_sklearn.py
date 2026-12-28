@@ -9,6 +9,8 @@ from reflame import (
     DeepFlnnRegressor,
     FlnnClassifier,
     FlnnRegressor,
+    MhaDeepFlnnClassifier,
+    MhaDeepFlnnRegressor,
     MhaFlnnClassifier,
     MhaFlnnRegressor,
     RidgeFlnnClassifier,
@@ -26,6 +28,8 @@ from reflame import (
         FlnnRegressor(n_funcs=1, max_epochs=30, seed=2, optimizer="Adam", optimizer_paras={"lr": 0.03}),
         DeepFlnnClassifier(max_epochs=20, seed=2, optimizer_paras={"lr": 0.01}),
         DeepFlnnRegressor(max_epochs=20, seed=2, optimizer_paras={"lr": 0.01}),
+        MhaDeepFlnnClassifier(hidden_sizes=(3,), n_funcs=1, seed=2, optimizer_paras={"epoch": 35, "pop_size": 25}),
+        MhaDeepFlnnRegressor(hidden_sizes=(3,), n_funcs=1, seed=2, optimizer_paras={"epoch": 35, "pop_size": 25}),
         MhaFlnnClassifier(
             n_funcs=1, seed=2, optimizer="OriginalGWO", optimizer_paras={"epoch": 15, "pop_size": 20}
         ),

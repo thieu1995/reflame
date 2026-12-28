@@ -29,7 +29,7 @@ provides a comparable alternative to the traditional FLNN network and is compati
 With Reflame, you can perform searches and hyperparameter tuning using the functionalities provided by the Scikit-Learn library.
 
 * **Free software:** GNU General Public License (GPL) V3 license
-* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier
+* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier, MhaDeepFlnnRegressor, MhaDeepFlnnClassifier
 * **Total Official Metaheuristic-based Flnn Regression**: > 200 Models 
 * **Total Official Metaheuristic-based Flnn Classification**: > 200 Models
 * **PerMetrics 2.2.0 objectives**: 55 regression and 28 classification names, including aliases
@@ -279,6 +279,26 @@ for model in (RidgeFlnnClassifier(alpha=0.1), DeepFlnnClassifier(hidden_sizes=(1
     pipe = make_pipeline(DataTransformer("minmax"), model)
     print(cross_val_score(pipe, X, y, cv=3).mean())
 ```
+
+To search depth, width and all weights in one Mealpy run, pass a list of
+candidate architectures. For a fixed architecture, use `hidden_sizes=(4, 2)` instead.
+
+```python
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from reflame import DataTransformer, MhaDeepFlnnClassifier
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
+model = MhaDeepFlnnClassifier(architecture_candidates=[(4,), (4, 2)], seed=42,
+                              optimizer_paras={"epoch": 30, "pop_size": 20})
+pipe = make_pipeline(DataTransformer("minmax"), model).fit(X_train, y_train)
+print(model.hidden_sizes_, model.n_parameters_, pipe.score(X_test, y_test))
+```
+
+See [deep FLNN optimization](docs/source/pages/mha_deep.rst) for regression,
+classification and cross-validation examples.
 
 Regressors now use R² for `score(X, y)`. Use `score(X, y, method="RMSE")` for RMSE.
 For parallel Mealpy evaluation, set `mode="thread", n_workers=2, seed=42`.

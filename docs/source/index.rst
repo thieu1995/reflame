@@ -58,7 +58,7 @@ provides a comparable alternative to the traditional FLNN network and is compati
 With Reflame, you can perform searches and hyperparameter tuning using the functionalities provided by the Scikit-Learn library.
 
 * **Free software:** GNU General Public License (GPL) V3 license
-* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier
+* **Estimators**: FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier, RidgeFlnnRegressor, RidgeFlnnClassifier, DeepFlnnRegressor, DeepFlnnClassifier, MhaDeepFlnnRegressor, MhaDeepFlnnClassifier
 * **Total Official Metaheuristic-based Flnn Regression**: > 200 Models
 * **Total Official Metaheuristic-based Flnn Classification**: > 200 Models
 * **PerMetrics 2.2.0 objectives**: 55 regression and 28 classification names, including aliases
@@ -72,6 +72,7 @@ With Reflame, you can perform searches and hyperparameter tuning using the funct
    :caption: Quick Start:
 
    pages/quick_start.rst
+   pages/mha_deep.rst
 
 .. toctree::
    :maxdepth: 4

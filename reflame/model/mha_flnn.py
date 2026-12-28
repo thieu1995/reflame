@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import partial
+from typing import Callable
 
 import numpy as np
 from mealpy import FloatVar, Optimizer, get_all_optimizers
@@ -30,6 +32,10 @@ class _Readout:
     def from_solution(cls, solution, outputs, act_name, classifier):
         return cls(solution[:-outputs].reshape(-1, outputs), solution[-outputs:], act_name, classifier)
 
+    @property
+    def n_parameters(self):
+        return self.w.size + self.b.size
+
     def get_weights(self):
         return {"w": self.w.copy(), "b": self.b.copy()}
 
@@ -45,19 +51,29 @@ class _Objective:
     features: np.ndarray
     targets: np.ndarray
     outputs: int
-    act_name: str
+    decode: Callable
     classifier: bool
     metric: str
     weights: object
+    penalty: float = 0.0
 
     def __call__(self, solution):
         # Never change shared model weights while workers evaluate a population.
-        network = _Readout.from_solution(solution, self.outputs, self.act_name, self.classifier)
+        network = self.decode(solution)
         pred = network.predict(self.features)
         if self.classifier:
-            return classification_scores(self.targets, pred, [self.metric], self.outputs)[self.metric]
-        values = regression_scores(self.targets, pred, [self.metric], self.features.shape)[self.metric]
-        return float(np.average(np.atleast_1d(values), weights=self.weights))
+            value = classification_scores(self.targets, pred, [self.metric], self.outputs)[self.metric]
+        else:
+            values = regression_scores(self.targets, pred, [self.metric], self.features.shape)[self.metric]
+            value = float(np.average(np.atleast_1d(values), weights=self.weights))
+        return value + self.penalty * network.n_parameters
+
+
+def _weight_bounds(size, lb, ub):
+    lower, upper = [np.broadcast_to(np.asarray(bound, dtype=float), (size,)).copy() for bound in (lb, ub)]
+    if not (np.isfinite(lower).all() and np.isfinite(upper).all() and np.all(lower < upper)):
+        raise ValueError("Bounds must be finite with lb < ub")
+    return FloatVar(lb=lower, ub=upper, name="weights")
 
 
 class BaseMhaFlnn(BaseFlnn):
@@ -78,6 +94,13 @@ class BaseMhaFlnn(BaseFlnn):
         options = self.optimizer_paras if self.optimizer_paras is not None else {"epoch": 500, "pop_size": 50}
         return _OPTIMIZERS[self.optimizer](**options)
 
+    def _search_space(self, inputs, lb, ub):
+        bounds = _weight_bounds((inputs + 1) * self.n_outputs_, lb, ub)
+        decode = partial(
+            _Readout.from_solution, outputs=self.n_outputs_, act_name=self.act_name, classifier=is_classifier(self)
+        )
+        return bounds, decode
+
     def fit(self, X, y, lb=None, ub=None, save_population=False):
         """Fit within scalar or per-parameter bounds using single, swarm, thread or process mode."""
         features, targets = self._prepare(X, y)
@@ -97,18 +120,18 @@ class BaseMhaFlnn(BaseFlnn):
                 or not weights.sum()
             ):
                 raise ValueError("Provide nonnegative obj_weights with positive sum, one per output")
-        size = (features.shape[1] + 1) * self.n_outputs_
-        lb = self.lb if lb is None else lb
-        ub = self.ub if ub is None else ub
-        lower, upper = [np.broadcast_to(np.asarray(bound, dtype=float), (size,)).copy() for bound in (lb, ub)]
-        if not (np.isfinite(lower).all() and np.isfinite(upper).all() and np.all(lower < upper)):
-            raise ValueError("Bounds must be finite with lb < ub")
+        bounds, decode = self._search_space(
+            features.shape[1], self.lb if lb is None else lb, self.ub if ub is None else ub
+        )
+        penalty = getattr(self, "complexity_penalty", 0.0)
+        if metrics[self.obj_name] == "max":
+            penalty = -penalty
         objective = _Objective(
-            features, targets, self.n_outputs_, self.act_name, classifier, self.obj_name, weights
+            features, targets, self.n_outputs_, decode, classifier, self.obj_name, weights, penalty
         )
         problem = dict(
             obj_func=objective,
-            bounds=FloatVar(lb=lower, ub=upper),
+            bounds=bounds,
             minmax=metrics[self.obj_name],
             log_to="console" if self.verbose else None,
             save_population=save_population,
@@ -117,7 +140,8 @@ class BaseMhaFlnn(BaseFlnn):
         if self.mode in ("thread", "process") and not opt.is_parallelizable:
             raise ValueError(f"{opt.get_name()} does not support parallel evaluation")
         best = opt.solve(problem, mode=self.mode, n_workers=self.n_workers, seed=self.seed)
-        self.network_ = _Readout.from_solution(best.solution.copy(), self.n_outputs_, self.act_name, classifier)
+        self.network_ = decode(best.solution.copy())
+        self.n_parameters_ = self.network_.n_parameters
         self.loss_train_ = np.asarray(opt.history.list_global_best_fit)
         # Release the training matrix before storing or serializing the fitted optimizer.
         opt.problem.obj_func = None

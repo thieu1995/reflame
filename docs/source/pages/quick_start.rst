@@ -10,7 +10,7 @@ Choose a model
 --------------
 
 Each family provides a regressor and a classifier. Use the same input conventions
-and scikit-learn tools for all four families.
+and scikit-learn tools for all five families.
 
 .. list-table::
    :header-rows: 1
@@ -31,6 +31,11 @@ and scikit-learn tools for all four families.
    * - DeepFlnn
      - Hidden projections and output layer trained jointly by backpropagation
      - ``hidden_sizes`` and PyTorch controls
+   * - MhaDeepFlnn
+     - All projections and biases, optionally choosing the architecture in the same Mealpy run
+     - ``hidden_sizes``, ``architecture_candidates``, ``complexity_penalty``
+
+See :doc:`mha_deep` for the two deep Mealpy estimators.
 
 A classical functional link neural network (FLNN or FLANN) expands the inputs
 using fixed functions, then learns one output layer. The expansion order controls
@@ -115,7 +120,7 @@ Different Mealpy modes can update populations in different orders.
   ``mode="single"`` for each fit.
 * Pass scalar bounds or one bound per parameter to ``fit(X, y, lb=-1, ub=1)``.
   Set bounds on the constructor to tune them in GridSearchCV.
-  The parameter count is ``(p * n_funcs + 1) * n_outputs``. Classifiers have one
+  For shallow MhaFlnn models the parameter count is ``(p * n_funcs + 1) * n_outputs``. Classifiers have one
   output per class. For multiple regression targets, ``obj_weights`` specifies
   relative weights for the mean objective. Inspect ``optimizer_`` for the fitted
   optimizer and ``loss_train_`` for best fitness per epoch.

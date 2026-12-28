@@ -30,3 +30,10 @@ Deep FLNN
 .. automodule:: reflame.model.deep_flnn
    :members:
    :show-inheritance:
+
+Deep FLNN with Mealpy
+---------------------
+
+.. automodule:: reflame.model.mha_deep_flnn
+   :members:
+   :show-inheritance:
