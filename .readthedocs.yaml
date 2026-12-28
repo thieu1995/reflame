@@ -5,7 +5,10 @@ build:
     python: "3.12"
   jobs:
     pre_install:
-      - python -m pip install "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+      # Use the CPU index only for Torch. Installing the project below resolves
+      # its dependencies from PyPI, including typing-extensions.
+      - python -m pip install --upgrade pip
+      - python -m pip install --no-deps "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
 sphinx:
   configuration: docs/source/conf.py
   fail_on_warning: true
