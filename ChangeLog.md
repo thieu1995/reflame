@@ -1,4 +1,4 @@
-# Version 1.1.0 (unreleased)
+# Version 1.1.0 (2026-12-28)
 
 ## 🧠 Models and training
 
@@ -19,7 +19,7 @@
 - Pass `seed` to Mealpy and use local initialization and shuffle streams in PyTorch. Ridge training is deterministic without a seed. External splitters take their own `random_state`.
 - Expose `mode` and `n_workers`. Use a picklable objective with candidate-local weights for single, swarm, thread and process evaluation. Release the objective's training arrays after fitting.
 - Accept scalar, singleton or full parameter vectors for `lb` and `ub`. Constructor bounds can be tuned by GridSearchCV. Explicit fit bounds override them for one run.
-- Validate multi-output weights and optimize the weighted mean. Select the optimization direction from the task-specific PerMetrics registry. Classification defaults to accuracy.
+- Validate multi-output weights and optimize the weighted mean. Select the optimization direction from the task-specific PerMetrics registry. Shallow Mealpy classification defaults to accuracy. Deep Mealpy classification defaults to cross-entropy.
 
 ## 🧪 Data, scoring and migration
 
@@ -34,7 +34,8 @@
 
 - Demonstrate train-only preprocessing, validation, held-out testing, target scaling inside cross-validation, parallel Mealpy evaluation and model persistence. Replace missing CSV references and correct citation and badge targets.
 - Exercise all estimators with scikit-learn checks, Pipeline, GridSearchCV, seeded refits, persistence and metric tests. Run examples in isolated temporary directories.
-- Test Python 3.8 through 3.14 on development pushes and pull requests. Build Sphinx with warnings as errors, validate wheel and source distributions and gate publication on a published release and successful checks.
+- Run all six README examples independently in the test suite. The examples cover all ten estimators, including joint architecture and weight search.
+- Test Python 3.8 through 3.14, build Sphinx with warnings as errors and validate both distributions. For a version tag on the history of `master`, CI checks the package version, creates a GitHub release from this changelog and publishes the same artifacts to TestPyPI and PyPI.
 
 
 # Version 1.0.1

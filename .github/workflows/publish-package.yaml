@@ -5,6 +5,7 @@ on:
     types: [published]
   push:
     branches: [master, "dev/**"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
 
 permissions:
@@ -73,10 +74,44 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish:
+  release:
     runs-on: ubuntu-latest
     needs: [test, build]
-    if: github.event_name == 'release'
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-package
+          path: dist
+      - name: Verify the tag, master history and distribution versions
+        run: |
+          git merge-base --is-ancestor HEAD origin/master
+          version="${GITHUB_REF_NAME#v}"
+          test -f "dist/reflame-$version-py3-none-any.whl"
+          test -f "dist/reflame-$version.tar.gz"
+      - name: Create the GitHub release from the changelog
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v version="$version" '/^# Version / { if (found) exit; found = ($3 == version); next } found' ChangeLog.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Reflame $version" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/*
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/download-artifact@v8
         with:

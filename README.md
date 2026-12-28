@@ -120,169 +120,150 @@ $ python
 
 ### Examples
 
-In this section, we will explore the usage of the Reflame model with the assistance of a dataset. While all the 
-preprocessing steps mentioned below can be replicated using Scikit-Learn, we have implemented some utility functions 
-to provide users with convenience and faster usage.  
+Each example runs independently with data included in scikit-learn or generated
+locally. Set `random_state` for the split and `seed` for training. The default
+`score(X, y)` is R² for regression and accuracy for classification.
 
-#### Combine Reflame library like a normal library with scikit-learn.
+#### Predict a continuous target with a shallow FLNN
+
+Fit the input and target scalers on the training rows. The target transformer
+converts predictions back to the original units before computing RMSE.
 
 ```python
-### Step 1: Importing the libraries
+import numpy as np
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
-from reflame import FlnnRegressor, FlnnClassifier, MhaFlnnRegressor, MhaFlnnClassifier
+from reflame import FlnnRegressor, MhaFlnnRegressor
 
-#### Step 2: Reading the dataset
-X, y = load_diabetes(return_X_y=True)
-
-#### Step 3: Next, split dataset into train and test set
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=True, random_state=100)
-
-#### Step 4: Feature Scaling
-scaler_X = MinMaxScaler()
-scaler_X.fit(X_train)
-X_train = scaler_X.transform(X_train)
-X_test = scaler_X.transform(X_test)
-
-# For a separate binary task, determine the threshold from training targets only.
-threshold = y_train.mean()
-labels_train, labels_test = y_train > threshold, y_test > threshold
-scaler_y = StandardScaler().fit(y_train[:, None])
-y_train = scaler_y.transform(y_train[:, None]).ravel()
-
-#### Step 5: Fitting FLNN-based model to the dataset
-
-##### 5.1: Use standard FLNN model for regression problem
-regressor = FlnnRegressor(expand_name="chebyshev", n_funcs=4, act_name="elu",
-                      obj_name="MSE", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
-regressor.fit(X_train, y_train)
-
-##### 5.2: Use standard FLNN model for classification problem 
-classifier = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                      obj_name="CEL", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
-classifier.fit(X_train, labels_train)
-
-##### 5.3: Use Metaheuristic-based FLNN model for regression problem
-print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-print(MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES)
-opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-regressor = MhaFlnnRegressor(expand_name="chebyshev", n_funcs=3, act_name="elu",
-                         obj_name="RMSE", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
-regressor.fit(X_train, y_train)
-
-##### 5.4: Use Metaheuristic-based FLNN model for classification problem
-print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
-classifier.fit(X_train, labels_train)
-
-#### Step 6: Predicting a new result
-y_pred = scaler_y.inverse_transform(regressor.predict(X_test)[:, None]).ravel()
-
-y_pred_cls = classifier.predict(X_test)
-
-#### Step 7: Calculate metrics using score or scores functions.
-print("Try my AS metric with score function")
-print(classifier.score(X_test, labels_test, method="AS"))
-
-print("Try my multiple metrics with scores function")
-print(classifier.scores(X_test, labels_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
+X, y = load_diabetes(return_X_y=True, scaled=False)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+models = [
+    FlnnRegressor(n_funcs=2, optimizer="Adam", max_epochs=50, seed=42),
+    MhaFlnnRegressor(n_funcs=2, obj_name="RMSE", optimizer="OriginalGWO",
+                     optimizer_paras={"epoch": 30, "pop_size": 20}, seed=42),
+]
+for model in models:
+    pipeline = make_pipeline(MinMaxScaler((-1, 1)), model)
+    reg = TransformedTargetRegressor(regressor=pipeline, transformer=StandardScaler())
+    reg.fit(X_train, y_train)
+    rmse = np.sqrt(np.mean((reg.predict(X_test) - y_test) ** 2))
+    print(type(model).__name__, "Test RMSE", round(rmse, 2))
 ```
 
-#### Utilities everything that Reflame provided
+#### Classify flowers and inspect probabilities
+
+Reflame accepts string labels. Each column of `predict_proba` corresponds to
+one entry in `classes_`. Use `scores` to calculate accuracy, weighted F1 and
+cross-entropy in one call.
 
 ```python
-### Step 1: Importing the libraries
-from reflame import Data, FlnnClassifier, MhaFlnnClassifier
 from sklearn.datasets import load_iris
+from reflame import Data, FlnnClassifier, MhaFlnnClassifier
 
-#### Step 2: Reading the dataset
-X, y = load_iris(return_X_y=True)
-data = Data(X, y)
+iris = load_iris()
+labels = iris.target_names[iris.target]
+data = Data(iris.data, labels)
+data.split_train_test(test_size=0.2, stratify=labels, random_state=42)
+X_train, scaler = data.scale(data.X_train, scaling_methods="minmax")
+X_test = scaler.transform(data.X_test)
 
-#### Step 3: Next, split dataset into train and test set
-data.split_train_test(test_size=0.2, shuffle=True, stratify=y, random_state=100)
-
-#### Step 4: Feature Scaling
-data.X_train, scaler_X = data.scale(data.X_train, scaling_methods=("minmax"))
-data.X_test = scaler_X.transform(data.X_test)
-
-data.y_train, scaler_y = data.encode_label(data.y_train)  # This is for classification problem only
-data.y_test = scaler_y.transform(data.y_test)
-
-#### Step 5: Fitting FLNN-based model to the dataset
-
-##### 5.1: Use standard FLNN model for classification problem
-classifier = FlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="tanh",
-                      obj_name="CEL", max_epochs=100, batch_size=32, optimizer="SGD", seed=42)
-classifier.fit(data.X_train, data.y_train)
-
-##### 5.2: Use Metaheuristic-based FLNN model for classification problem
-print(MhaFlnnClassifier.SUPPORTED_OPTIMIZERS)
-print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-opt_paras = {"name": "GA", "epoch": 10, "pop_size": 30}
-classifier = MhaFlnnClassifier(expand_name="chebyshev", n_funcs=4, act_name="sigmoid",
-                          obj_name="NPV", optimizer="BaseGA", optimizer_paras=opt_paras, seed=42)
-classifier.fit(data.X_train, data.y_train)
-
-#### Step 6: Predicting a new result
-y_pred_cls = classifier.predict(data.X_test)
-y_pred_label = scaler_y.inverse_transform(y_pred_cls)
-
-#### Step 7: Calculate metrics using score or scores functions.
-print("Try my AS metric with score function")
-print(classifier.score(data.X_test, data.y_test, method="AS"))
-
-print("Try my multiple metrics with scores function")
-print(classifier.scores(data.X_test, data.y_test, list_methods=["AS", "PS", "F1S", "CEL", "BSL"]))
+for model in (
+    FlnnClassifier(obj_name="CEL", max_epochs=60, seed=42),
+    MhaFlnnClassifier(obj_name="CEL", optimizer="BaseGA",
+                      optimizer_paras={"epoch": 20, "pop_size": 20}, seed=42),
+):
+    model.fit(X_train, data.y_train.ravel())
+    probabilities = model.predict_proba(X_test[:1])[0]
+    print(type(model).__name__, dict(zip(model.classes_, probabilities.round(3))))
+    print(model.scores(X_test, data.y_test.ravel(), ["AS", "F1S", "CEL"]))
 ```
-
-A real-world dataset contains features that vary in magnitudes, units, and range. We would suggest performing 
-normalization when the scale of a feature is irrelevant or misleading. Feature Scaling basically helps to normalize 
-the data within a particular range.
-
-
-
-1) Where do I find the supported metrics like above ["AS", "PS", "RS"]. What is that?
-You can find it here: https://github.com/thieu1995/permetrics or use this
-
-```python
-from reflame import MhaFlnnClassifier, MhaFlnnRegressor
-
-print(MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES)
-print(MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES)
-```
-
-2) How do I avoid unseen labels during classification?
-
-Use a stratified split when every class has enough examples. Fit preprocessing and any
-resampling on the training partition of each fold. Keep the final test set untouched.
-Classifiers accept string labels directly.
 
 ### New in 1.1.0
 
-The original FLNN uses a fixed expansion and one learned output layer. Ridge fits
-that layer by regularized least squares. Deep FLNN learns additional projections
-between functional expansions. All three use deterministic feature functions.
+#### Fit a Ridge FLNN and tune its penalty
+
+Ridge fits the output layer by regularized least squares without a random
+initialization. For classification, place the scaler inside the pipeline so
+each validation fold uses only its training rows to estimate the scale.
 
 ```python
+import numpy as np
 from sklearn.datasets import load_iris
-from sklearn.model_selection import cross_val_score
-from sklearn.pipeline import make_pipeline
-from reflame import DataTransformer, RidgeFlnnClassifier, DeepFlnnClassifier
+from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.pipeline import Pipeline
+from reflame import DataTransformer, RidgeFlnnClassifier, RidgeFlnnRegressor
+
+x = np.linspace(-1, 1, 100).reshape(-1, 1)
+reg = RidgeFlnnRegressor(n_funcs=2, alpha=0.01).fit(x, x[:, 0] ** 2)
+print("Predictions", reg.predict([[0.25], [0.75]]))
 
 X, y = load_iris(return_X_y=True)
-for model in (RidgeFlnnClassifier(alpha=0.1), DeepFlnnClassifier(hidden_sizes=(12,), seed=42)):
-    pipe = make_pipeline(DataTransformer("minmax"), model)
-    print(cross_val_score(pipe, X, y, cv=3).mean())
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
+pipe = Pipeline([("scale", DataTransformer("minmax")), ("model", RidgeFlnnClassifier())])
+grid = {"model__alpha": [0.01, 0.1, 1.0], "model__n_funcs": [1, 2, 3]}
+search = GridSearchCV(pipe, grid, cv=3, scoring="accuracy", error_score="raise")
+search.fit(X_train, y_train)
+print(search.best_params_, "Test accuracy", search.score(X_test, y_test))
 ```
 
-Mealpy can select the number of hidden layers, each layer’s width and the
-expansion order while fitting weights and biases. Both ends of each range are
-included. For a fixed architecture, use `hidden_sizes=(4, 2)` and `n_funcs=2` instead.
+#### Train a deep FLNN with early stopping
+
+Each hidden layer learns a projection followed by a Chebyshev expansion.
+Here the network reserves 20% of its training rows for validation and restores
+the best epoch. The test rows stay outside training and validation.
+
+```python
+import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from reflame import DeepFlnnClassifier, DeepFlnnRegressor
+
+X = np.random.default_rng(42).uniform(-1, 1, size=(400, 2))
+y = X[:, 0] * X[:, 1]
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+reg = DeepFlnnRegressor(hidden_sizes=(12, 6), n_funcs=2, max_epochs=80,
+                        validation_fraction=0.2, patience=8, seed=42)
+reg.fit(X_train, y_train)
+print("Best epoch", reg.best_epoch_, "Test R²", reg.score(X_test, y_test))
+
+X, y = make_moons(n_samples=400, noise=0.15, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
+clf = DeepFlnnClassifier(hidden_sizes=(12,), n_funcs=2, max_epochs=60,
+                         validation_fraction=0.2, patience=8, seed=42)
+clf.fit(X_train, y_train)
+print("Best epoch", clf.best_epoch_, "Test accuracy", clf.score(X_test, y_test))
+```
+
+#### Optimize a fixed deep network with Mealpy
+
+With `hidden_sizes=(4, 2)`, Mealpy searches the weights and biases of both
+hidden layers and the output layer. The example uses two threads. Set
+`mode="single"` for sequential evaluation.
+
+```python
+import numpy as np
+from sklearn.model_selection import train_test_split
+from reflame import MhaDeepFlnnRegressor
+
+X = np.linspace(-1, 1, 240).reshape(-1, 1)
+y = np.sin(4 * X[:, 0])
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+model = MhaDeepFlnnRegressor(
+    hidden_sizes=(4, 2), n_funcs=2, obj_name="RMSE", optimizer="OriginalGWO",
+    optimizer_paras={"epoch": 50, "pop_size": 24}, mode="thread", n_workers=2, seed=42,
+)
+model.fit(X_train, y_train)
+print("Parameters", model.n_parameters_, "Test RMSE", model.score(X_test, y_test, method="RMSE"))
+```
+
+#### Search depth, width and expansion order together
+
+Both deep Mealpy estimators accept inclusive ranges. Each hidden layer can
+choose a different width. The optional penalty charges a cost per active
+weight or bias during training. Test accuracy excludes this penalty.
 
 ```python
 from sklearn.datasets import load_iris
@@ -296,21 +277,21 @@ model = MhaDeepFlnnClassifier(
     hidden_layers_range=(1, 3),
     neurons_range=(2, 8),
     n_funcs_range=(1, 4),
+    complexity_penalty=0.0001,
     optimizer_paras={"epoch": 30, "pop_size": 20},
     seed=42,
 )
 pipe = make_pipeline(DataTransformer("minmax"), model).fit(X_train, y_train)
-print(model.n_hidden_layers_, model.hidden_sizes_, model.n_funcs_, model.n_parameters_)
-print(pipe.score(X_test, y_test))
+print("Depth", model.n_hidden_layers_, "Widths", model.hidden_sizes_)
+print("Expansion order", model.n_funcs_, "Parameters", model.n_parameters_)
+print("Test accuracy", pipe.score(X_test, y_test))
 ```
 
-See [deep FLNN optimization](docs/source/pages/mha_deep.rst) for regression,
-classification and cross-validation examples.
-
-Regressors now use R² for `score(X, y)`. Use `score(X, y, method="RMSE")` for RMSE.
-For parallel Mealpy evaluation, set `mode="thread", n_workers=2, seed=42`.
-See [training and validation](docs/source/pages/quick_start.rst) for more examples.
-
+For the available [PerMetrics](https://github.com/thieu1995/permetrics) objectives,
+inspect `MhaFlnnRegressor.SUPPORTED_REG_OBJECTIVES` and
+`MhaFlnnClassifier.SUPPORTED_CLS_OBJECTIVES`. For more examples, see
+[training and validation](https://github.com/thieu1995/reflame/blob/v1.1.0/docs/source/pages/quick_start.rst)
+and [deep FLNN optimization](https://github.com/thieu1995/reflame/blob/v1.1.0/docs/source/pages/mha_deep.rst).
 
 # Support (questions, problems)
 
