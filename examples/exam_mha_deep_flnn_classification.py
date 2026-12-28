@@ -1,4 +1,4 @@
-"""Search topology and weights together, then select the size penalty by cross-validation."""
+"""Search depth, per-layer widths, degree and weights in each training fold."""
 
 from sklearn.datasets import make_moons
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
@@ -11,8 +11,9 @@ if __name__ == "__main__":
     X, y = make_moons(n_samples=300, noise=0.15, random_state=42)
     X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
     model = MhaDeepFlnnClassifier(
-        architecture_candidates=[(3,), (6,), (4, 2)],
-        n_funcs=2,
+        hidden_layers_range=(1, 3),
+        neurons_range=[(3, 8), (2, 5), (1, 3)],
+        n_funcs_range=(1, 3),
         obj_name="CEL",
         optimizer="OriginalGWO",
         optimizer_paras={"epoch": 20, "pop_size": 16},
@@ -33,6 +34,7 @@ if __name__ == "__main__":
     search.fit(X_train, y_train)
     best = search.best_estimator_.named_steps["model"]
     print("Selected penalty", search.best_params_["model__complexity_penalty"])
-    print("Refitted widths", best.hidden_sizes_, "parameters", best.n_parameters_)
+    print("Refitted depth", best.n_hidden_layers_, "widths", best.hidden_sizes_)
+    print("Expansion order", best.n_funcs_, "parameters", best.n_parameters_)
     print("Validation log loss", -search.best_score_)
     print("Test log loss", -search.score(X_test, y_test))

@@ -33,7 +33,7 @@ and scikit-learn tools for all five families.
      - ``hidden_sizes`` and PyTorch controls
    * - MhaDeepFlnn
      - All projections and biases, optionally choosing the architecture in the same Mealpy run
-     - ``hidden_sizes``, ``architecture_candidates``, ``complexity_penalty``
+     - ``hidden_layers_range``, ``neurons_range``, ``n_funcs_range``
 
 See :doc:`mha_deep` for the two deep Mealpy estimators.
 
@@ -59,6 +59,7 @@ single-output and multi-output shapes.
 
 The fitted model's ``transform_X(X)`` returns the input expansion in degree-major
 order. For ``p`` input columns and ``n_funcs=k``, it produces ``p * k`` columns.
+When Mealpy searches ``n_funcs_range``, use the fitted ``n_funcs_`` for ``k``.
 Choose 1 through 10 terms from ``chebyshev``, ``legendre``, ``gegenbauer``,
 ``laguerre``, ``hermite``, ``power`` or ``trigonometric``. The last two retain
 the cumulative sums used in 1.0. Scale before expanding, especially at high

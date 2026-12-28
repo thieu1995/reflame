@@ -18,14 +18,42 @@ targets, consider a TransformedTargetRegressor or wider output bounds.
 .. literalinclude:: ../../../examples/exam_mha_deep_flnn_regression.py
    :language: python
 
-Joint architecture and weight search
--------------------------------------
+Search a range of architectures
+-------------------------------
 
-Set ``architecture_candidates=[(3,), (6,), (4, 2)]`` to give the optimizer
-three possible networks. This parameter takes precedence over ``hidden_sizes``.
-The optimizer chooses a candidate index and continuous parameters together
-during one run. A finite population can miss a candidate. Use separate fixed
-architectures in a parameter grid if each one needs an independent training budget.
+Set inclusive integer bounds to search depth, individual widths and expansion
+order together with all weights and biases. The regressor and classifier share
+the same controls. The following example permits one to three hidden layers,
+two to six neurons per layer and one to four expansion terms.
+
+.. literalinclude:: ../../../examples/exam_mha_deep_flnn_ranges.py
+   :language: python
+
+* ``hidden_layers_range=(1, 3)`` lets Mealpy choose one, two or three projections.
+  Omit it to keep the depth equal to the length of ``hidden_sizes``.
+* ``neurons_range=(2, 6)`` allows each layer to pick its own width in the same
+  interval. For separate limits, supply one pair per possible layer, for example
+  ``neurons_range=[(4, 8), (2, 5), (1, 3)]`` with a maximum depth of three.
+  A two-layer solution uses the first two pairs. If only depth varies, provide
+  one width in ``hidden_sizes`` to repeat it, or one width per possible layer.
+* ``n_funcs_range=(1, 4)`` overrides ``n_funcs`` during search. The selected order
+  applies to the input basis and every hidden Chebyshev expansion. Bounds must
+  lie within 1 through 10. Omit the range to keep ``n_funcs`` fixed.
+* Equal endpoints fix a value. To search only the expansion order, set
+  ``hidden_sizes=(4, 2), n_funcs_range=(2, 5)``. The fitted attributes are
+  separate from the constructor parameters, so each fit starts a fresh search.
+
+For a short list of specific topologies, ``architecture_candidates=[(3,), (6,), (4, 2)]``
+still takes precedence over ``hidden_sizes``. It can be combined with
+``n_funcs_range``. Omit ``hidden_layers_range`` and ``neurons_range`` when using this list.
+
+Mealpy samples the search space without building a list of every combination.
+Larger ranges may need more epochs or a larger population. A finite search
+can miss architectures, so compare validation results across seeds before
+drawing conclusions about a particular topology.
+
+Controlling complexity and validating the search
+-------------------------------------------------
 
 The training objective optionally charges ``complexity_penalty`` per active
 weight or bias. For MSE or cross-entropy, the optimizer minimizes the metric
@@ -46,16 +74,21 @@ in the folds. The held-out test data is used only for the final evaluation.
 Inspecting a fitted model
 -------------------------
 
-* ``hidden_sizes_`` gives the selected widths. ``n_parameters_`` counts active
+* ``n_hidden_layers_`` gives the selected depth and ``hidden_sizes_`` gives the
+  active widths. ``n_funcs_`` is the fitted expansion order. ``n_parameters_`` counts active
   scalar weights and biases. ``network_.get_weights()`` returns a list of
   dictionaries with copies of ``w`` and ``b`` in layer order, ending at the output.
-* For an input with ``p`` columns, the first projection receives ``p * n_funcs``
-  inputs. A projection of width ``h`` receives ``d`` inputs and uses ``(d + 1) * h``
-  parameters. The next layer receives ``h * n_funcs`` inputs. Use one output
+* For an input with ``p`` columns, the first projection receives ``p * n_funcs_``
+  inputs. Training computes the largest requested input expansion once and
+  slices its degree blocks for each solution. After fitting, ``transform_X``
+  produces only the selected blocks. A projection of width ``h`` receives ``d`` inputs and uses ``(d + 1) * h``
+  parameters. The next layer receives ``h * n_funcs_`` inputs. Use one output
   per regression target or class.
-* All population members have the same vector length. When there are multiple
-  choices, the first variable is a Mealpy IntegerVar selecting the architecture.
-  The continuous part has space for the largest parameter count. Layers consume
+* All population members have the same vector length. Range search uses
+  Mealpy integer variables for depth and each possible width. The explicit
+  candidate list uses an index instead. A variable expansion order adds one
+  integer. Inactive widths are ignored. The continuous part reserves space
+  for the largest parameter count across all allowed depths. Layers consume
   weights in row-major order followed by biases. Shorter networks ignore the
   remaining values. Scalar ``lb`` and ``ub`` apply to all continuous entries.
   Array bounds must match the largest parameter count or have length one.

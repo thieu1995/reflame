@@ -8,6 +8,8 @@
 - Add Huber regression loss. Train classifiers on logits, normalize over classes and preserve the original label space. Binary cross entropy uses the difference of two logits.
 - Add optional stratified classification or random regression holdouts for PyTorch models through `validation_fraction`. Restore the best weights and optionally stop after `patience` epochs without improvement.
 - Add `MhaDeepFlnnRegressor` and `MhaDeepFlnnClassifier` with NumPy evaluation of all hidden and output weights. Set `hidden_sizes` for a fixed network or `architecture_candidates` for a joint Mealpy search over depth, width, weights and biases.
+- Search inclusive `hidden_layers_range`, `neurons_range` and `n_funcs_range` in both deep Mealpy estimators. Each hidden layer can have independent width bounds. Explicit candidate lists remain available.
+- Expose `n_hidden_layers_` and `n_funcs_` alongside `hidden_sizes_`. Reuse the highest-order feature matrix during search and use the selected degree for predictions, scores and the active parameter penalty.
 - Add an optional per-parameter `complexity_penalty` to deep Mealpy training. Inspect the selected widths and active parameter count with `hidden_sizes_` and `n_parameters_`. Validation and test scores exclude this penalty.
 - Add runnable examples of fixed-network regression and cross-validated architecture search for classification. Cover mixed-variable decoding, serial and parallel repeatability, scikit-learn compatibility and multi-output weighting.
 

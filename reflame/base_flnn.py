@@ -58,6 +58,9 @@ class BaseFlnn(BaseEstimator):
     SUPPORTED_CLS_METRICS = get_all_classification_metrics()
     SUPPORTED_REG_METRICS = get_all_regression_metrics()
 
+    def _expansion_degree(self, *, fitting):
+        return self.n_funcs
+
     def _prepare(self, X, y):
         classifier = is_classifier(self)
         X, y = validate_data(self, X, y, dtype=np.float64, multi_output=True, y_numeric=not classifier)
@@ -74,13 +77,13 @@ class BaseFlnn(BaseEstimator):
             self.single_output_ = y.ndim == 1
             y = np.asarray(y, dtype=float).reshape(len(X), -1)
             self.n_outputs_ = y.shape[1]
-        return expand(X, self.expand_name, self.n_funcs), y
+        return expand(X, self.expand_name, self._expansion_degree(fitting=True)), y
 
     def transform_X(self, X):
         """Return the deterministic feature matrix used by the fitted estimator."""
         check_is_fitted(self, "network_")
         X = validate_data(self, X, reset=False, dtype=float)
-        return expand(X, self.expand_name, self.n_funcs)
+        return expand(X, self.expand_name, self._expansion_degree(fitting=False))
 
     @property
     def network(self):
@@ -115,7 +118,7 @@ class BaseFlnn(BaseEstimator):
                 raise ValueError("Expected one probability column per class")
             return classification_scores(y, pred, list_metrics or ("AS", "RS"), len(self.classes_))
         methods = list_metrics or ("MSE", "MAE")
-        shape = (len(y_true), self.n_features_in_ * self.n_funcs)
+        shape = (len(y_true), self.n_features_in_ * self._expansion_degree(fitting=False))
         return regression_scores(y_true, y_pred, methods, shape)
 
     def save_loss_train(self, save_path="history", filename="loss.csv"):

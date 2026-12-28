@@ -33,6 +33,10 @@ class _Readout:
         return cls(solution[:-outputs].reshape(-1, outputs), solution[-outputs:], act_name, classifier)
 
     @property
+    def input_size(self):
+        return self.w.shape[0]
+
+    @property
     def n_parameters(self):
         return self.w.size + self.b.size
 
@@ -60,11 +64,13 @@ class _Objective:
     def __call__(self, solution):
         # Never change shared model weights while workers evaluate a population.
         network = self.decode(solution)
-        pred = network.predict(self.features)
+        # Basis blocks are ordered by degree, so smaller expansions share a prefix.
+        features = self.features[:, : network.input_size]
+        pred = network.predict(features)
         if self.classifier:
             value = classification_scores(self.targets, pred, [self.metric], self.outputs)[self.metric]
         else:
-            values = regression_scores(self.targets, pred, [self.metric], self.features.shape)[self.metric]
+            values = regression_scores(self.targets, pred, [self.metric], features.shape)[self.metric]
             value = float(np.average(np.atleast_1d(values), weights=self.weights))
         return value + self.penalty * network.n_parameters
 

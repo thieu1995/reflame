@@ -280,8 +280,9 @@ for model in (RidgeFlnnClassifier(alpha=0.1), DeepFlnnClassifier(hidden_sizes=(1
     print(cross_val_score(pipe, X, y, cv=3).mean())
 ```
 
-To search depth, width and all weights in one Mealpy run, pass a list of
-candidate architectures. For a fixed architecture, use `hidden_sizes=(4, 2)` instead.
+Mealpy can select the number of hidden layers, each layer’s width and the
+expansion order while fitting weights and biases. Both ends of each range are
+included. For a fixed architecture, use `hidden_sizes=(4, 2)` and `n_funcs=2` instead.
 
 ```python
 from sklearn.datasets import load_iris
@@ -291,10 +292,16 @@ from reflame import DataTransformer, MhaDeepFlnnClassifier
 
 X, y = load_iris(return_X_y=True)
 X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
-model = MhaDeepFlnnClassifier(architecture_candidates=[(4,), (4, 2)], seed=42,
-                              optimizer_paras={"epoch": 30, "pop_size": 20})
+model = MhaDeepFlnnClassifier(
+    hidden_layers_range=(1, 3),
+    neurons_range=(2, 8),
+    n_funcs_range=(1, 4),
+    optimizer_paras={"epoch": 30, "pop_size": 20},
+    seed=42,
+)
 pipe = make_pipeline(DataTransformer("minmax"), model).fit(X_train, y_train)
-print(model.hidden_sizes_, model.n_parameters_, pipe.score(X_test, y_test))
+print(model.n_hidden_layers_, model.hidden_sizes_, model.n_funcs_, model.n_parameters_)
+print(pipe.score(X_test, y_test))
 ```
 
 See [deep FLNN optimization](docs/source/pages/mha_deep.rst) for regression,

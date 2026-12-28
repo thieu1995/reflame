@@ -18,6 +18,10 @@ class _DeepNetwork:
     degree: int
 
     @property
+    def input_size(self):
+        return self.hidden[0].input_size
+
+    @property
     def n_parameters(self):
         return sum(layer.n_parameters for layer in self.hidden) + self.readout.n_parameters
 
@@ -34,26 +38,35 @@ class _DeepNetwork:
 class _Decoder:
     """Map a fixed-length solution to the active layers without mutating shared weights."""
 
-    layouts: tuple
-    selector: object
+    variables: tuple
+    choices: tuple
+    inputs: int
+    outputs: int
     degree: int
     act_name: str
     classifier: bool
 
     def __call__(self, solution):
-        index = 0
-        if self.selector is not None:
-            index = self.selector.decode(solution[:1])[0]
-            solution = solution[1:]
+        values = {}
+        for var in self.variables:
+            values[var.name] = var.decode(solution[: var.n_vars])
+            solution = solution[var.n_vars :]
+        degree = int(values["n_funcs"][0]) if "n_funcs" in values else self.degree
+        if "hidden_layers" in values:
+            depth = int(values["hidden_layers"][0])
+            widths = values["neurons"][:depth].tolist()
+        else:
+            index = values["architecture"][0] if "architecture" in values else 0
+            widths = self.choices[index]
+        layout = _layout(self.inputs * degree, widths, degree, self.outputs)
         hidden = []
         offset = 0
-        layout = self.layouts[index]
         for width, size in layout[:-1]:
             hidden.append(_Readout.from_solution(solution[offset : offset + size], width, "tanh", False))
             offset += size
         outputs, size = layout[-1]
         readout = _Readout.from_solution(solution[offset : offset + size], outputs, self.act_name, self.classifier)
-        return _DeepNetwork(tuple(hidden), readout, self.degree)
+        return _DeepNetwork(tuple(hidden), readout, degree)
 
 
 def _layout(inputs, widths, degree, outputs):
@@ -71,7 +84,88 @@ def _layout(inputs, widths, degree, outputs):
     return tuple(layers)
 
 
+def _interval(name, values, maximum=None):
+    if (
+        not isinstance(values, (tuple, list))
+        or len(values) != 2
+        or any(isinstance(v, bool) or not isinstance(v, Integral) for v in values)
+        or not 1 <= values[0] <= values[1]
+        or (maximum is not None and values[1] > maximum)
+    ):
+        limit = f" up to {maximum}" if maximum is not None else ""
+        raise ValueError(f"{name} must be an inclusive (min, max) pair of positive integers{limit}")
+    return tuple(map(int, values))
+
+
+def _width_ranges(neurons, depth, hidden_sizes):
+    if neurons is None:
+        if not isinstance(hidden_sizes, (tuple, list)) or len(hidden_sizes) not in (1, depth):
+            raise ValueError("Provide one fixed width or one per possible layer in hidden_sizes")
+        neurons = [(width, width) for width in hidden_sizes]
+        if len(neurons) == 1:
+            neurons *= depth
+    if not isinstance(neurons, (tuple, list)) or not neurons:
+        raise ValueError("neurons_range must be a pair or a sequence of pairs")
+    if not isinstance(neurons[0], (tuple, list)):
+        return (_interval("neurons_range", neurons),) * depth
+    if len(neurons) != depth:
+        raise ValueError("Provide one neurons_range pair per possible hidden layer")
+    return tuple(_interval("neurons_range", pair) for pair in neurons)
+
+
+def _max_parameters(inputs, widths, degree, outputs, min_depth):
+    # A narrow last layer can make a deeper network smaller for many outputs.
+    # Check every allowed stopping point in a single pass over the upper widths.
+    total = largest = 0
+    for depth, width in enumerate(widths, 1):
+        total += (inputs + 1) * width
+        inputs = width * degree
+        if depth >= min_depth:
+            largest = max(largest, total + (inputs + 1) * outputs)
+    return largest
+
+
 class _DeepSearch:
+    def _expansion_degree(self, *, fitting):
+        if not fitting:
+            return self.n_funcs_
+        if self.n_funcs_range is None:
+            return self.n_funcs
+        return _interval("n_funcs_range", self.n_funcs_range, 10)[1]
+
+    def _topology_space(self, inputs, degree):
+        if self.hidden_layers_range is None and self.neurons_range is None:
+            choices = self.architecture_candidates
+            if choices is None:
+                choices = (self.hidden_sizes,)
+            if not isinstance(choices, (tuple, list)) or not choices:
+                raise ValueError("architecture_candidates must be a nonempty list or tuple of architectures")
+            layouts = (_layout(inputs, widths, degree, self.n_outputs_) for widths in choices)
+            size = max(sum(count for _, count in layout) for layout in layouts)
+            variables = []
+            if len(choices) > 1:
+                variables.append(IntegerVar(lb=0, ub=len(choices) - 1, name="architecture"))
+            return variables, tuple(choices), size
+
+        if self.architecture_candidates is not None:
+            raise ValueError(
+                "architecture_candidates cannot be combined with hidden_layers_range or neurons_range"
+            )
+        depths = self.hidden_layers_range
+        if depths is None:
+            if not isinstance(self.hidden_sizes, (list, tuple)) or not self.hidden_sizes:
+                raise ValueError("hidden_sizes must supply the fixed depth when hidden_layers_range is omitted")
+            depths = (len(self.hidden_sizes),) * 2
+        low, high = _interval("hidden_layers_range", depths)
+        ranges = _width_ranges(self.neurons_range, high, self.hidden_sizes)
+        lower, upper = zip(*ranges)
+        variables = [
+            IntegerVar(lb=low, ub=high, name="hidden_layers"),
+            IntegerVar(lb=lower, ub=upper, name="neurons"),
+        ]
+        size = _max_parameters(inputs, upper, degree, self.n_outputs_, low)
+        return variables, (), size
+
     def _search_space(self, inputs, lb, ub):
         if (
             not isinstance(self.complexity_penalty, Real)
@@ -79,20 +173,33 @@ class _DeepSearch:
             or self.complexity_penalty < 0
         ):
             raise ValueError("complexity_penalty must be finite and nonnegative")
-        choices = self.architecture_candidates
-        if choices is None:
-            choices = (self.hidden_sizes,)
-        if not isinstance(choices, (tuple, list)) or not choices:
-            raise ValueError("architecture_candidates must be a nonempty list or tuple of architectures")
-        layouts = tuple(_layout(inputs, widths, self.n_funcs, self.n_outputs_) for widths in choices)
-        # All population members must have equal length. Smaller networks ignore unused trailing genes.
-        max_size = max(sum(size for _, size in layout) for layout in layouts)
-        bounds = _weight_bounds(max_size, lb, ub)
-        selector = None
-        if len(layouts) > 1:
-            selector = IntegerVar(lb=0, ub=len(layouts) - 1, name="architecture")
-            bounds = [selector, bounds]
-        return bounds, _Decoder(layouts, selector, self.n_funcs, self.act_name, is_classifier(self))
+        degree = self._expansion_degree(fitting=True)
+        variables, choices, max_size = self._topology_space(inputs, degree)
+        if self.n_funcs_range is not None:
+            low, high = self.n_funcs_range
+            variables.append(IntegerVar(lb=int(low), ub=int(high), name="n_funcs"))
+        weights = _weight_bounds(max_size, lb, ub)
+        bounds = [*variables, weights] if variables else weights
+        decode = _Decoder(
+            tuple(variables),
+            choices,
+            self.n_features_in_,
+            self.n_outputs_,
+            degree,
+            self.act_name,
+            is_classifier(self),
+        )
+        return bounds, decode
+
+    @property
+    def n_funcs_(self):
+        """Expansion degree selected for the input and every hidden projection."""
+        return self.network_.degree
+
+    @property
+    def n_hidden_layers_(self):
+        """Number of active hidden projections."""
+        return len(self.network_.hidden)
 
     @property
     def hidden_sizes_(self):
@@ -103,6 +210,8 @@ class _DeepSearch:
 class MhaDeepFlnnRegressor(_DeepSearch, MhaFlnnRegressor):
     """Optimize all deep FLNN weights and biases with a Mealpy regression objective.
 
+    Set ``hidden_layers_range``, ``neurons_range`` and ``n_funcs_range`` to inclusive
+    integer pairs to search depth, individual widths and expansion degree.
     Use a fixed ``hidden_sizes`` tuple or pass ``architecture_candidates`` to select
     depth and widths jointly with the weights. The optional ``complexity_penalty``
     charges a cost per active scalar parameter. For multiple targets, ``obj_weights``
@@ -127,6 +236,9 @@ class MhaDeepFlnnRegressor(_DeepSearch, MhaFlnnRegressor):
         ub=1.0,
         architecture_candidates=None,
         complexity_penalty=0.0,
+        hidden_layers_range=None,
+        neurons_range=None,
+        n_funcs_range=None,
     ):
         super().__init__(
             expand_name,
@@ -146,11 +258,16 @@ class MhaDeepFlnnRegressor(_DeepSearch, MhaFlnnRegressor):
         self.hidden_sizes = hidden_sizes
         self.architecture_candidates = architecture_candidates
         self.complexity_penalty = complexity_penalty
+        self.hidden_layers_range = hidden_layers_range
+        self.neurons_range = neurons_range
+        self.n_funcs_range = n_funcs_range
 
 
 class MhaDeepFlnnClassifier(_DeepSearch, MhaFlnnClassifier):
     """Optimize deep FLNN projections and class scores with a Mealpy objective.
 
+    Set ``hidden_layers_range``, ``neurons_range`` and ``n_funcs_range`` to inclusive
+    integer pairs to search depth, individual widths and expansion degree.
     Use ``hidden_sizes`` for a fixed network. When supplied, ``architecture_candidates``
     replaces that tuple with a choice of networks. The optional ``complexity_penalty``
     charges a cost per active scalar parameter. Cross-entropy is minimized by default.
@@ -173,6 +290,9 @@ class MhaDeepFlnnClassifier(_DeepSearch, MhaFlnnClassifier):
         ub=1.0,
         architecture_candidates=None,
         complexity_penalty=0.0,
+        hidden_layers_range=None,
+        neurons_range=None,
+        n_funcs_range=None,
     ):
         super().__init__(
             expand_name,
@@ -191,3 +311,6 @@ class MhaDeepFlnnClassifier(_DeepSearch, MhaFlnnClassifier):
         self.hidden_sizes = hidden_sizes
         self.architecture_candidates = architecture_candidates
         self.complexity_penalty = complexity_penalty
+        self.hidden_layers_range = hidden_layers_range
+        self.neurons_range = neurons_range
+        self.n_funcs_range = n_funcs_range
