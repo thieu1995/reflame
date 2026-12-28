@@ -35,6 +35,11 @@ jobs:
           python -m pip install "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements.txt
           python -m pip check
+      # On some hosted x64 CPUs OpenBLAS falls back to Prescott. scikit-learn
+      # 1.3 then routes estimator pickles through an array-only memmap helper.
+      - name: Select a compatible OpenBLAS kernel for scikit-learn 1.3
+        if: matrix.python-version == '3.8'
+        run: echo "OPENBLAS_CORETYPE=Nehalem" >> "$GITHUB_ENV"
       - name: Run unit tests and examples
         run: python -m pytest --junitxml=junit/results.xml --cov=reflame --cov-report=term-missing tests
       - run: python -m flake8 reflame tests examples
